@@ -1,7 +1,5 @@
 __pycache__
-*.pyc
-*.pyo
-*.pyd
+*.py[cod]
 .Python
 env
 venv
@@ -21,6 +19,10 @@ coverage.xml
 .mypy_cache
 .pytest_cache
 .vscode
+.idea
 instance
 *.db
+*.sqlite3
 .env
+docs
+tests

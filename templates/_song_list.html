@@ -1,41 +1,96 @@
-<div class="lista-composiciones">
-    {% for obra in composiciones %}
-        <div class="tarjeta-obra-wrapper">
-            <a href="{{ url_for('ver_composicion', comp_id=obra.id, context=page_context, tag_name=tag_nombre, search=search_query, sort_by=sort_by) }}" 
-               class="tarjeta-obra" 
-               data-id="{{ obra.id }}"
-               {% if obra.audio %}data-audio="{{ url_for('static', filename=obra.audio) }}"{% endif %}
-               data-title="{{ obra.titulo }}">
-                <div class="info-tarjeta">
-                    <div class="song-title-with-number">
-                        <span class="song-number">{{ loop.index }}.</span>
-                        <h3>{{ obra.titulo }}</h3>
-                    </div>
-                    <p>
-                        {{ obra.musica }}
-                    </p>
+{% macro render_song_card(obra, idx, hint=None) %}
+    <div class="tarjeta-obra-wrapper">
+        <a href="{{ url_for('ver_obra', slug=obra.slug, context=page_context, tag_name=tag_nombre or None, search=search_query or None, sort_by=sort_by or None, categoria=categoria or None) }}"
+           class="tarjeta-obra"
+           data-id="{{ obra.id }}"
+           data-slug="{{ obra.slug }}"
+           {% if obra.audio %}data-audio="{{ url_for('static', filename=obra.audio) }}"{% endif %}
+           data-title="{{ obra.titulo }}">
+            <div class="info-tarjeta">
+                <div class="song-title-with-number">
+                    <span class="song-number">{{ idx }}.</span>
+                    <h3>{{ obra.titulo }}</h3>
                 </div>
-                <div class="tarjeta-right-section">
-                    <div class="categoria-tags-container">
-                        {% if obra.categorias %}
-                            {% for cat in obra.categorias | sort_categories_for_page(page_context) %}
-                                <span class="categoria-tag">{{ cat }}</span>
-                            {% endfor %}
-                        {% endif %}
-                    </div>
-                    {% if obra.audio %}
-                    <div class="tarjeta-audio-actions">
-                        <button class="btn-add-queue opt-add-queue" data-id="{{ obra.id }}" data-audio="{{ url_for('static', filename=obra.audio) }}" data-title="{{ obra.titulo }}" title="Añadir a la cola">
-                            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M14 10H3v2h11v-2zm0-4H3v2h11V6zm4 8v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zM3 16h7v-2H3v2z"/></svg>
-                        </button>
-                        <button class="list-play-btn" data-id="{{ obra.id }}" data-title="{{ obra.titulo }}" data-audio="{{ url_for('static', filename=obra.audio) }}" title="Reproducir / Pausar">▶</button>
-                    </div>
+                <p class="song-card-meta">
+                    <span>{{ obra.musica }}</span>
+                    {% if obra.letra and obra.letra != obra.musica and obra.letra|length <= 28 %}
+                        <span class="meta-dot">·</span>
+                        <span class="song-card-lyricist">{{ obra.letra }}</span>
                     {% endif %}
-
+                    {% if FEATURES.get('resource_badges_in_cards', True) and obra.anio %}
+                        <span class="meta-dot">·</span>
+                        <span class="song-card-year">{{ obra.anio }}</span>
+                    {% endif %}
+                </p>
+                {% if hint %}
+                    <p class="song-match-hint">{{ hint }}</p>
+                {% endif %}
+            </div>
+            <div class="tarjeta-right-section">
+                {% if FEATURES.get('resource_badges_in_cards', True) %}
+                <div class="resource-indicators" aria-label="Recursos destacados">
+                    {% if obra.partitura %}
+                        <span class="resource-text-chip" title="Incluye partitura interactiva en 12 tonos">Partitura</span>
+                    {% endif %}
+                    {% if obra.youtube_video_embed or obra.youtube_audio_embed %}
+                        <span class="resource-text-chip" title="Incluye video en YouTube">Video</span>
+                    {% endif %}
                 </div>
-            </a>
+                {% endif %}
+
+                {% if obra.categorias and page_context not in ['composiciones', 'arreglos'] %}
+                <div class="categoria-tags-container">
+                    {% set sorted_cats = obra.categorias | sort_categories_for_page(page_context) %}
+                    <span class="categoria-tag">{{ sorted_cats | join(' · ') }}</span>
+                </div>
+                {% endif %}
+
+                {% if obra.audio %}
+                <div class="tarjeta-audio-actions">
+                    {% if obra.duracion %}
+                        <span class="song-duration-pill" title="Duración del audio">{{ obra.duracion }}</span>
+                    {% endif %}
+                    <button type="button" class="btn-add-queue opt-add-queue" data-id="{{ obra.id }}" data-slug="{{ obra.slug }}" data-audio="{{ url_for('static', filename=obra.audio) }}" data-title="{{ obra.titulo }}" title="Añadir a la cola" aria-label="Añadir {{ obra.titulo }} a la cola">
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M14 10H3v2h11v-2zm0-4H3v2h11V6zm4 8v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zM3 16h7v-2H3v2z"/></svg>
+                    </button>
+                    <button type="button" class="list-play-btn" data-id="{{ obra.id }}" data-slug="{{ obra.slug }}" data-title="{{ obra.titulo }}" data-audio="{{ url_for('static', filename=obra.audio) }}" title="Reproducir / Pausar" aria-label="Reproducir {{ obra.titulo }}">▶</button>
+                </div>
+                {% endif %}
+            </div>
+        </a>
+    </div>
+{% endmacro %}
+
+<div class="lista-composiciones">
+    {% set has_primary = composiciones and composiciones|length > 0 %}
+    {% set has_related = related_composiciones is defined and related_composiciones and related_composiciones|length > 0 %}
+
+    {% if has_primary %}
+        {% for obra in composiciones %}
+            {{ render_song_card(obra, loop.index) }}
+        {% endfor %}
+    {% endif %}
+
+    {% if has_related %}
+        <div class="related-matches-divider">
+            <span>
+                {% if has_primary %}
+                    También aparece en letra, cita bíblica o etiquetas ({{ related_composiciones|length }})
+                {% else %}
+                    Coincidencias en letra, cita bíblica o etiquetas ({{ related_composiciones|length }})
+                {% endif %}
+            </span>
         </div>
-    {% else %}
-        <p style="padding: 20px;">No se encontraron canciones que coincidan con tu búsqueda.</p>
-    {% endfor %}
-</div>
+        {% set offset = composiciones|length if has_primary else 0 %}
+        {% for item in related_composiciones %}
+            {{ render_song_card(item.obra, offset + loop.index, item.hint) }}
+        {% endfor %}
+    {% endif %}
+
+    {% if not has_primary and not has_related %}
+        <div class="empty-state-box">
+            <p>No se encontraron obras que coincidan con tu búsqueda o filtro actual.</p>
+            <button type="button" class="btn-playlist-action btn-reset-filters">Mostrar todas</button>
+        </div>
+    {% endif %}
+</div>

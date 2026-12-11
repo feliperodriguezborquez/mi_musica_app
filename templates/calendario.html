@@ -1,0 +1,239 @@
+{% extends "base.html" %}
+{% block title %}{{ dia.titulo }} — Calendario Litúrgico{% endblock %}
+{% block meta_description %}Calendario litúrgico católico (Chile y Universal) para el {{ dia.fecha_humana }}: {{ dia.titulo }} ({{ dia.tiempo }}, Ciclo {{ dia.ciclo_dominical }}) y cantos sugeridos.{% endblock %}
+
+{% macro render_cal_song(item, idx) %}
+    {% set obra = item.obra %}
+    <div class="tarjeta-obra-wrapper">
+        <a href="{{ url_for('ver_obra', slug=obra.slug, context='calendario', fecha=dia.fecha) }}"
+           class="tarjeta-obra"
+           data-id="{{ obra.id }}"
+           data-slug="{{ obra.slug }}"
+           {% if obra.audio %}data-audio="{{ url_for('static', filename=obra.audio) }}"{% endif %}
+           data-title="{{ obra.titulo }}">
+            <div class="info-tarjeta">
+                <div class="song-title-with-number">
+                    <span class="song-number">{{ idx }}.</span>
+                    <h3>{{ obra.titulo }}</h3>
+                </div>
+                <p class="song-card-meta">
+                    <span>{{ obra.musica }}</span>
+                    {% if obra.letra and obra.letra != obra.musica %}
+                        <span class="meta-dot">·</span>
+                        <span>{{ obra.letra }}</span>
+                    {% endif %}
+                </p>
+                {% if item.motivo %}
+                    <p class="song-match-hint">{{ item.motivo }}</p>
+                {% endif %}
+            </div>
+            <div class="tarjeta-right-section">
+                {% if FEATURES.get('resource_badges_in_cards', True) %}
+                <div class="resource-indicators" aria-label="Recursos disponibles">
+                    {% if obra.partitura %}
+                        <span class="resource-chip" title="Partitura interactiva disponible">🎼</span>
+                    {% endif %}
+                    {% if obra.letras_acordes or obra.descargas %}
+                        <span class="resource-chip" title="{% if obra.tipo_pdf == 'partitura' %}Partitura PDF descargable{% else %}Letras y acordes PDF{% endif %}">📄</span>
+                    {% endif %}
+                    {% if obra.youtube_video_embed or obra.youtube_audio_embed %}
+                        <span class="resource-chip" title="Video / audio en YouTube">🎬</span>
+                    {% endif %}
+                </div>
+                {% endif %}
+                {% if obra.audio %}
+                <div class="tarjeta-audio-actions">
+                    {% if obra.duracion %}
+                        <span class="song-duration-pill" title="Duración del audio">{{ obra.duracion }}</span>
+                    {% endif %}
+                    <button type="button" class="btn-add-queue opt-add-queue" data-id="{{ obra.id }}" data-slug="{{ obra.slug }}" data-audio="{{ url_for('static', filename=obra.audio) }}" data-title="{{ obra.titulo }}" title="Añadir a la cola" aria-label="Añadir {{ obra.titulo }} a la cola">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M14 10H3v2h11v-2zm0-4H3v2h11V6zm4 8v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zM3 16h7v-2H3v2z"/></svg>
+                    </button>
+                    <button type="button" class="list-play-btn" data-id="{{ obra.id }}" data-slug="{{ obra.slug }}" data-title="{{ obra.titulo }}" data-audio="{{ url_for('static', filename=obra.audio) }}" title="Reproducir / Pausar" aria-label="Reproducir {{ obra.titulo }}">▶</button>
+                </div>
+                {% endif %}
+            </div>
+        </a>
+    </div>
+{% endmacro %}
+
+{% block content %}
+    <div class="cal-page-header">
+        <div>
+            <span class="cal-kicker">Calendario Romano General + Propio de Chile (CECh)</span>
+            <h2>Calendario Litúrgico y Santoral</h2>
+        </div>
+        <div class="cal-date-controls">
+            <a href="{{ url_for('ver_calendario', fecha=prev_fecha) }}" class="btn-nav" title="Día anterior">← Ayer</a>
+            <form action="{{ url_for('ver_calendario') }}" method="get" class="cal-date-form" id="cal-date-form">
+                <input type="date" name="fecha" id="cal-date-input" value="{{ dia.fecha }}" aria-label="Elegir fecha del calendario">
+            </form>
+            {% if dia.fecha != hoy_fecha %}
+                <a href="{{ url_for('ver_calendario') }}" class="btn-nav">Hoy</a>
+            {% endif %}
+            <a href="{{ url_for('ver_calendario', fecha=next_fecha) }}" class="btn-nav" title="Día siguiente">Mañana →</a>
+        </div>
+    </div>
+
+    <!-- Accesos rápidos a fiestas chilenas y tiempos fuertes del año seleccionado -->
+    <div class="cal-quick-pills" aria-label="Fechas destacadas del año">
+        {% for q in quick_dates %}
+            <a href="{{ url_for('ver_calendario', fecha=q.fecha) }}"
+               class="cal-quick-pill {% if q.fecha == dia.fecha %}active{% endif %}">
+               {{ q.label }}
+            </a>
+        {% endfor %}
+    </div>
+
+    <!-- Ficha Litúrgica del Día -->
+    <section class="cal-hero-card" style="--lit-color: {{ dia.color.hex }};">
+        <div class="cal-hero-top">
+            <span class="cal-human-date">{{ dia.fecha_humana | capitalize }}</span>
+            <div class="cal-badges-row">
+                <span class="cal-pill cal-color-pill">
+                    <span class="cal-color-dot" style="background: {{ dia.color.hex }};"></span>
+                    {{ dia.color.nombre }}
+                </span>
+                <a href="{{ url_for('ver_tag', tag_name=dia.tiempo_tag) }}" class="cal-pill">{{ dia.tiempo }}</a>
+                <span class="cal-pill">Ciclo {{ dia.ciclo_dominical }} · Año {{ dia.ciclo_ferial }}</span>
+                {% if dia.ambito == 'Chile' %}
+                    <span class="cal-pill cal-pill-chile">🇨🇱 Propio de Chile</span>
+                {% endif %}
+            </div>
+        </div>
+
+        <h3 class="cal-day-title">{{ dia.titulo }}</h3>
+        <p class="cal-day-grade">
+            {{ dia.grado }}
+            {% if dia.subtitulo_conmemoracion and dia.subtitulo_conmemoracion != dia.titulo %}
+                <span class="meta-dot">·</span>
+                <span>Conmemoración: {{ dia.subtitulo_conmemoracion }}</span>
+            {% endif %}
+        </p>
+
+        {% if dia.santoral %}
+            <div class="cal-santoral-box">
+                {% for st in dia.santoral %}
+                    <div class="cal-saint-item">
+                        <div class="cal-saint-header">
+                            <strong>🕊️ Santoral del día: {{ st.nombre }}</strong>
+                            <span class="cal-saint-scope">{{ '🇨🇱 Chile' if st.ambito == 'Chile' else 'Universal' }} · {{ st.grado }}</span>
+                        </div>
+                        {% if st.descripcion %}
+                            <p>{{ st.descripcion }}</p>
+                        {% endif %}
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <div class="cal-rubrics-bar">
+            <div class="cal-rubric-chips">
+                <span class="cal-rubric-chip {{ 'on' if dia.rubricas.gloria else 'off' }}">
+                    {{ '✓' if dia.rubricas.gloria else '✕' }} Gloria
+                </span>
+                <span class="cal-rubric-chip {{ 'on' if dia.rubricas.aleluya else 'off' }}">
+                    {{ '✓' if dia.rubricas.aleluya else '✕' }} Aleluya
+                </span>
+                {% if dia.citas_dia %}
+                    <span class="cal-citations-label">📖 Textos clave: {{ dia.citas_dia | join(' · ') }}</span>
+                {% endif %}
+            </div>
+            <p class="cal-rubric-note">{{ dia.rubricas.nota }}</p>
+        </div>
+    </section>
+
+    <!-- Obras del Catálogo Sugeridas para este Día -->
+    <section class="cal-repertoire-section">
+        <div class="cal-repertoire-header">
+            <div>
+                <h3>Cantos del Catálogo para este Día ({{ sugerencias.total_sugeridas }})</h3>
+                <p class="cal-repertoire-sub">Coincidencia automática por santoral, lecturas bíblicas, tiempo litúrgico y ordinario de la Misa.</p>
+            </div>
+            {% if FEATURES.get('playlist_play_all', True) and sugerencias.total_sugeridas > 0 %}
+            <div class="playlist-quick-actions">
+                <button type="button" class="btn-playlist-action btn-play-all" title="Escuchar todos los cantos sugeridos para hoy"><svg class="ico" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" ><path d="M8 5v14l11-7z" fill="currentColor"/></svg> Escuchar selección</button>
+                <button type="button" class="btn-playlist-action btn-shuffle-all" title="Reproducir en aleatorio"><svg class="ico" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" ><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></g></svg> Aleatorio</button>
+            </div>
+            {% endif %}
+        </div>
+
+        <div id="song-list-container">
+            {% if sugerencias.propios %}
+                <h4 class="cal-group-heading">✨ Propios del Día, Santoral y Lecturas ({{ sugerencias.propios | length }})</h4>
+                <div class="lista-composiciones">
+                    {% for item in sugerencias.propios %}
+                        {{ render_cal_song(item, loop.index) }}
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            {% if sugerencias.tiempo %}
+                <h4 class="cal-group-heading">🕯️ Cantos para el Tiempo de {{ dia.tiempo }} ({{ sugerencias.tiempo | length }})</h4>
+                <div class="lista-composiciones">
+                    {% for item in sugerencias.tiempo %}
+                        {{ render_cal_song(item, loop.index) }}
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            {% if sugerencias.ordinario %}
+                <h4 class="cal-group-heading">⛪ Ordinario de la Misa según las rúbricas de hoy ({{ sugerencias.ordinario | length }})</h4>
+                <div class="lista-composiciones">
+                    {% for item in sugerencias.ordinario %}
+                        {{ render_cal_song(item, loop.index) }}
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            {% if sugerencias.devocion_maria %}
+                <details class="cal-devotion-box">
+                    <summary class="cal-devotion-summary">
+                        <span>🌹 Devoción popular paralela en Chile: <strong>Mes de María</strong> (8 nov – 8 dic, independiente del tiempo litúrgico)</span>
+                        <span class="cal-devotion-count">{{ sugerencias.devocion_maria | length }} cantos ▾</span>
+                    </summary>
+                    <div class="lista-composiciones cal-devotion-list">
+                        {% for item in sugerencias.devocion_maria %}
+                            {{ render_cal_song(item, loop.index) }}
+                        {% endfor %}
+                    </div>
+                </details>
+            {% endif %}
+        </div>
+    </section>
+
+    <!-- Próximas Solemnidades y Fiestas en Chile y la Iglesia Universal -->
+    {% if upcoming %}
+    <section class="cal-upcoming-section">
+        <h3>Próximas Solemnidades, Fiestas Chilenas y Tiempos Fuertes</h3>
+        <div class="cal-upcoming-grid">
+            {% for h in upcoming %}
+                <a href="{{ url_for('ver_calendario', fecha=h.fecha) }}" class="cal-upcoming-card" style="--lit-dot: {{ h.color.hex }};">
+                    <div class="cal-upcoming-date">
+                        <span class="cal-color-dot" style="background: {{ h.color.hex }};"></span>
+                        <strong>{{ h.fecha_corta }}</strong>
+                        {% if h.es_hoy %}<span class="cal-today-tag">Hoy</span>{% endif %}
+                        {% if h.ambito == 'Chile' %}<span class="cal-cl-mini">🇨🇱</span>{% endif %}
+                    </div>
+                    <div class="cal-upcoming-title">{{ h.titulo }}</div>
+                    <div class="cal-upcoming-grade">{{ h.grado }}</div>
+                </a>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+    <script>
+        (function() {
+            const dateInput = document.getElementById('cal-date-input');
+            if (dateInput) {
+                dateInput.addEventListener('change', () => {
+                    if (!dateInput.value) return;
+                    const target = `{{ url_for('ver_calendario') }}?fecha=${encodeURIComponent(dateInput.value)}`;
+                    if (window.navigateSPA) window.navigateSPA(target);
+                    else window.location.href = target;
+                });
+            }
+        })();
+    </script>
+{% endblock %}

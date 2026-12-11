@@ -10,6 +10,7 @@
     --color-tag-bg: #eadecc;     /* Fondo de etiqueta sutil */
     --color-tag-texto: #8e6c13;  /* Texto de etiqueta */
     --color-borde: #e4d7c5;      /* Borde cálido */
+    --color-fondo-secundario: #efe6d5;
     
     /* Variables de Estructura Clásicas */
     --color-header-bg: var(--color-principal);
@@ -34,6 +35,7 @@
     --color-tag-bg: #3d3734;     
     --color-tag-texto: #cca42d;  
     --color-borde: #3f3936;      
+    --color-fondo-secundario: #262220;
     
     /* Variables de Estructura Ajustadas para Armonía */
     --color-header-bg: #151312;  
@@ -83,8 +85,13 @@ body {
     min-height: 100vh;
     display: flex;
     flex-direction: column;
-    padding-bottom: 110px; /* Evita que el reproductor flotante cubra el contenido inferior */
+    padding-bottom: 0;
     box-sizing: border-box;
+    transition: padding-bottom 0.2s ease;
+}
+
+body:has(#floating-player:not(.hidden)) {
+    padding-bottom: 112px;
 }
 
 main, #pjax-container {
@@ -139,6 +146,17 @@ nav ul li > button.profile-btn:hover {
     color: #ffffff;
     transform: translateY(-1px);
     box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+}
+nav ul li > a.nav-active {
+    background-color: var(--color-blanco);
+    color: var(--color-principal);
+    border-color: var(--color-blanco);
+    box-shadow: 0 3px 10px rgba(0,0,0,0.12);
+}
+[data-theme="dark"] nav ul li > a.nav-active {
+    background-color: var(--color-principal);
+    color: #151312;
+    border-color: var(--color-principal);
 }
 .nav-separator { 
     border-left: 1px solid rgba(255, 255, 255, 0.2);
@@ -222,11 +240,9 @@ footer p {
 /* --- ESTILOS RESTAURADOS PARA LA LISTA CON SCROLL --- */
 
 .lista-scroll {
-    height: 80vh; 
-    overflow-y: auto; 
+    min-height: 120px;
     border: none;
     background-color: transparent;
-    padding-right: 5px; 
 }
 
 .lista-composiciones {
@@ -679,7 +695,7 @@ footer p {
 .edit-form { background-color: var(--color-blanco); padding: 30px; border-radius: 12px; border: 1px solid var(--color-borde); margin-top: 2rem; box-shadow: 0 4px 20px rgba(0,0,0,0.02); }
 .form-group { margin-bottom: 20px; }
 .form-group label { display: block; margin-bottom: 8px; font-weight: 600; font-size: 0.9rem; color: var(--color-texto-secundario); }
-.form-group input, .form-group textarea { 
+.form-group input, .form-group textarea, .form-group select { 
     width: 100%; 
     padding: 12px; 
     border: 1px solid var(--color-borde); 
@@ -687,11 +703,12 @@ footer p {
     color: var(--color-texto); 
     border-radius: 8px; 
     font-size: 0.95em; 
+    font-family: inherit;
     box-sizing: border-box; 
     transition: all 0.2s; 
     outline: none;
 }
-.form-group input:focus, .form-group textarea:focus {
+.form-group input:focus, .form-group textarea:focus, .form-group select:focus {
     border-color: var(--color-principal);
     background-color: var(--color-blanco);
 }
@@ -928,25 +945,26 @@ footer p {
 /* Contenedor de la partitura */
 #osmd-container {
     width: 100%;
-    height: 80vh; /* ¡LA CLAVE! Establecemos una altura del 80% de la ventana. */
-    margin-top: 20px; /* Mantenemos el espacio superior */
-    /* Eliminamos el fondo, borde y padding para que se integre */
+    max-height: 80vh;
+    min-height: 360px;
+    margin-top: 20px;
     background-color: transparent;
-    overflow: scroll; /* Cambiado a 'scroll' para que las barras sean siempre visibles si hay desbordamiento */
-    border: 1px solid #ddd; /* Añadimos un borde sutil para delimitar el área de scroll */
+    overflow: auto;
+    border: 1px solid #e6e0d4;
+    border-radius: 6px;
 }
 
 /* Vista horizontal con scroll */
 #osmd-container.horizontal-scroll {
-    overflow-x: scroll !important; /* Cambiado a 'scroll' para que la barra sea siempre visible si hay desbordamiento */
+    overflow-x: auto !important;
     overflow-y: hidden !important;
     white-space: nowrap;
-    padding: 20px; /* Añadimos padding en todos los lados */
-    border: 1px solid #ddd; /* El marco que pediste */
-    border-radius: 8px; /* Bordes redondeados para que coincida con el estilo */
-    background-color: var(--color-blanco); /* Fondo blanco para que destaque */
-    box-shadow: 0 2px 4px rgba(0,0,0,0.05); /* Una sombra sutil */
-    box-sizing: border-box; /* ¡LA SOLUCIÓN! Incluye padding y borde en el ancho total */
+    padding: 20px;
+    border: 1px solid #e6e0d4;
+    border-radius: 8px;
+    background-color: #ffffff;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    box-sizing: border-box;
 }
 
 #osmd-container.horizontal-scroll > svg {
@@ -1156,80 +1174,130 @@ footer p {
     font-weight: bold;
 }
 
-/* --- Estilos para el Menú Lateral de Playlist --- */
-.playlist-toggle-btn {
+/* --- Menú Lateral Deslizable de Playlist (Soporte Claro + Oscuro) --- */
+.sidebar-backdrop {
     position: fixed;
-    top: 150px; /* Bajamos el botón del menú */
-    right: 20px;
-    font-size: 24px;
-    background-color: var(--color-principal);
-    color: white;
-    border: none;
-    border-radius: 50%;
-    width: 50px;
-    height: 50px;
-    cursor: pointer;
-    z-index: 1001;
-    box-shadow: 0 2px 5px rgba(0,0,0,0.2);
-    transition: top 0.3s ease-in-out; /* Transición suave para el cambio de posición */
+    inset: 0;
+    background: rgba(0, 0, 0, 0.38);
+    backdrop-filter: blur(2px);
+    z-index: 9200;
+    transition: opacity 0.25s ease;
+}
+.sidebar-backdrop.hidden {
+    display: none;
 }
 
 .sidebar {
-    height: 100%;
-    width: 0;
     position: fixed;
-    z-index: 1002;
     top: 0;
     right: 0;
-    background-color: #f1f1f1;
-    overflow-x: hidden;
-    transition: 0.5s;
-    padding-top: 20px; /* Reducimos el padding superior */
-    box-shadow: -5px 0 15px rgba(0,0,0,0.2);
+    bottom: 0;
+    width: min(350px, 88vw);
+    background-color: var(--color-blanco);
+    color: var(--color-texto);
+    border-left: 1px solid var(--color-borde);
+    box-shadow: -10px 0 36px rgba(0, 0, 0, 0.22);
+    z-index: 9300;
+    display: flex;
+    flex-direction: column;
+    transform: translateX(100%);
+    transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
 }
-
-.sidebar .close-btn {
-    position: absolute;
-    top: 5px; /* Subimos el botón de cerrar */
-    right: 25px;
-    font-size: 36px;
-    text-decoration: none;
-    color: #818181;
+.sidebar.open {
+    transform: translateX(0);
 }
 
 .sidebar-header {
-    padding: 0 32px 15px 32px;
-    border-bottom: 2px solid #ddd;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 20px 22px 16px;
+    border-bottom: 1px solid var(--color-borde);
 }
-
+.sidebar-kicker {
+    display: block;
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--color-texto-secundario);
+    margin-bottom: 2px;
+}
 .sidebar-header h4 {
-    font-size: 1.5em;
-    color: #333;
+    font-size: 1.2rem;
+    color: var(--color-texto);
     margin: 0;
+    border: none;
+    padding: 0;
+    text-transform: none;
+    letter-spacing: -0.01em;
 }
-
 .sidebar-title-link {
     text-decoration: none;
     color: inherit;
+    min-width: 0;
+}
+.sidebar-title-link:hover h4 {
+    color: var(--color-principal);
+}
+.sidebar-close-btn {
+    background: var(--color-tag-bg);
+    border: 1px solid var(--color-borde);
+    color: var(--color-texto-secundario);
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 0.95rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: all 0.2s ease;
+}
+.sidebar-close-btn:hover {
+    background: var(--color-principal);
+    border-color: var(--color-principal);
+    color: #fff;
 }
 
+.sidebar-song-list {
+    overflow-y: auto;
+    flex: 1;
+    padding: 10px 0 24px;
+}
 .sidebar-song-item {
-    padding: 8px 8px 8px 32px;
+    padding: 10px 20px;
     text-decoration: none;
-    font-size: 1.1em;
-    color: #555;
-    display: block;
-    transition: 0.3s;
+    font-size: 0.93rem;
+    color: var(--color-texto);
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    transition: background-color 0.15s ease, color 0.15s ease;
 }
-
+.sidebar-song-num {
+    font-weight: 700;
+    font-size: 0.82rem;
+    color: var(--color-principal);
+    min-width: 1.6rem;
+    flex-shrink: 0;
+}
+.sidebar-song-title {
+    flex: 1;
+}
 .sidebar-song-item:hover {
-    background-color: #ddd;
+    background-color: var(--color-tag-bg);
+    color: var(--color-principal);
 }
-
 .sidebar-song-item.active {
-    background-color: var(--color-acento);
-    color: white;
-    font-weight: bold;
+    background-color: var(--color-principal);
+    color: #ffffff;
+    font-weight: 600;
+}
+.sidebar-song-item.active .sidebar-song-num {
+    color: #ffffff;
 }
 
 /* --- Botones flotantes de Scroll --- */
@@ -1240,24 +1308,34 @@ footer p {
     z-index: 1001;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
+    transition: bottom 0.25s ease;
+}
+body:has(#floating-player:not(.hidden)) .scroll-buttons-container {
+    bottom: 104px;
+}
+body:has(#floating-player:not(.hidden)) .btn-editar {
+    bottom: 104px;
 }
 
 .scroll-btn {
-    background-color: var(--color-principal);
-    color: white;
-    border: none;
+    background-color: var(--color-blanco);
+    color: var(--color-texto);
+    border: 1px solid var(--color-borde);
     border-radius: 50%;
-    width: 50px;
-    height: 50px;
-    font-size: 24px;
+    width: 42px;
+    height: 42px;
+    font-size: 16px;
     cursor: pointer;
-    box-shadow: 0 2px 5px rgba(0,0,0,0.2);
-    transition: background-color 0.2s;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    transition: all 0.2s ease;
 }
 
 .scroll-btn:hover {
-    background-color: var(--color-acento);
+    background-color: var(--color-principal);
+    border-color: var(--color-principal);
+    color: #ffffff;
+    transform: translateY(-1px);
 }
 
 .instrument-checkbox-item {
@@ -1269,42 +1347,20 @@ footer p {
 .vista-tag-header {
     display: flex;
     justify-content: space-between;
-    align-items: center;
-    margin-bottom: 20px;
-    flex-wrap: wrap; /* Para que se ajuste en pantallas pequeñas */
+    align-items: flex-start;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
     gap: 15px;
 }
 
 .vista-tag-header h2 {
-    margin: 0;
-}
-
-.sort-controls {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-
-.sort-button {
-    display: inline-block;
-    padding: 8px 15px;
-    background-color: #e0e0e0;
-    color: #333;
-    border-radius: 5px;
-    text-decoration: none;
-    font-size: 0.9em;
-    transition: all 0.2s;
-}
-
-.sort-button.active, .sort-button:hover {
-    background-color: var(--color-principal);
-    color: var(--color-blanco);
+    margin: 4px 0 0 0;
 }
 
 .no-results {
     padding: 20px;
     text-align: center;
-    color: #777;
+    color: var(--color-texto-secundario);
 }
 
 /* --- Estilos para Carga Diferida (Lazy Loading) --- */
@@ -1920,10 +1976,15 @@ footer p {
     }
 }
 
-/* Separar el footer del final cuando el player está activo */
-body { padding-bottom: 120px; }
+/* Separar el footer del final únicamente cuando el player está activo */
 @media (max-width: 768px) {
-    body { padding-bottom: 150px; }
+    body:has(#floating-player:not(.hidden)) {
+        padding-bottom: 140px;
+    }
+    body:has(#floating-player:not(.hidden)) .scroll-buttons-container,
+    body:has(#floating-player:not(.hidden)) .btn-editar {
+        bottom: 126px;
+    }
 }
 
 
@@ -4569,4 +4630,3255 @@ details[open] > summary > .lit-tree-caret {
         padding-bottom: 12px;
         border-bottom: 1px solid var(--lit-border);
     }
+}
+
+
+/* ============================================================
+   MEJORAS DE NAVEGACIÓN, TARJETAS, FICHAS Y AVISOS (2026)
+   ============================================================ */
+
+/* Avisos globales (Flash) con soporte Modo Oscuro */
+.global-flashes {
+    margin-bottom: 18px;
+}
+.flash-message {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 18px;
+    margin-bottom: 10px;
+    border-radius: 10px;
+    font-weight: 600;
+    font-size: 0.92rem;
+    border: 1px solid transparent;
+}
+.flash-message.success { background-color: #e6f4ea; color: #1e6b34; border-color: #b7dfc2; }
+.flash-message.danger, .flash-message.error { background-color: #fce8e6; color: #a52714; border-color: #f4c7c3; }
+.flash-message.info { background-color: #e8f0fe; color: #1967d2; border-color: #c6dafc; }
+[data-theme="dark"] .flash-message.success { background-color: rgba(46, 125, 50, 0.22); color: #81c995; border-color: rgba(129, 201, 149, 0.3); }
+[data-theme="dark"] .flash-message.danger,
+[data-theme="dark"] .flash-message.error { background-color: rgba(192, 57, 43, 0.24); color: #f28b82; border-color: rgba(242, 139, 130, 0.3); }
+[data-theme="dark"] .flash-message.info { background-color: rgba(25, 103, 210, 0.22); color: #8ab4f8; border-color: rgba(138, 180, 248, 0.3); }
+.flash-close-btn {
+    background: none;
+    border: none;
+    color: inherit;
+    opacity: 0.7;
+    cursor: pointer;
+    font-size: 0.95rem;
+    padding: 2px 6px;
+}
+.flash-close-btn:hover { opacity: 1; }
+
+/* Acciones rápidas y contador en la barra de filtros */
+.filter-row-right {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.song-count-badge {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--color-texto-secundario);
+    padding: 4px 10px;
+    background: var(--color-tag-bg);
+    border-radius: 14px;
+    border: 1px solid var(--color-borde);
+    white-space: nowrap;
+}
+.playlist-quick-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.btn-playlist-action {
+    background: var(--color-blanco);
+    color: var(--color-texto);
+    border: 1px solid var(--color-borde);
+    padding: 6px 13px;
+    border-radius: 18px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+}
+.btn-playlist-action:hover {
+    background: var(--color-principal);
+    color: #ffffff;
+    border-color: var(--color-principal);
+    transform: translateY(-1px);
+}
+
+/* Indicadores de recursos y año en tarjetas */
+.song-card-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.meta-dot {
+    opacity: 0.5;
+}
+.song-card-year {
+    font-size: 0.85em;
+    opacity: 0.82;
+    font-variant-numeric: tabular-nums;
+}
+.resource-indicators {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+.resource-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.82rem;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--color-fondo);
+    border: 1px solid var(--color-borde);
+    opacity: 0.85;
+}
+.empty-state-box {
+    text-align: center;
+    padding: 36px 20px;
+    background: var(--color-blanco);
+    border: 1px solid var(--color-borde);
+    border-radius: 14px;
+    color: var(--color-texto-secundario);
+}
+.empty-state-box p {
+    margin: 0 0 14px 0;
+}
+
+/* Listas de Reproducción y Vista de Tag */
+.listas-page-header {
+    margin-bottom: 22px;
+}
+.listas-page-header h2 {
+    margin-bottom: 6px;
+}
+.listas-subtitle {
+    margin: 0;
+    color: var(--color-texto-secundario);
+    font-size: 0.95rem;
+}
+.seccion-lista-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    border-bottom: 1px solid var(--color-borde);
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+}
+.seccion-lista-header h3 {
+    border-bottom: none;
+    padding-bottom: 0;
+    margin: 0;
+}
+.seccion-count {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--color-texto-secundario);
+}
+.tag-count-pill {
+    display: inline-block;
+    margin-left: 5px;
+    padding: 1px 6px;
+    font-size: 0.74em;
+    font-weight: 700;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.07);
+    color: inherit;
+    font-variant-numeric: tabular-nums;
+}
+[data-theme="dark"] .tag-count-pill {
+    background: rgba(255, 255, 255, 0.1);
+}
+.tag-link:hover .tag-count-pill {
+    background: rgba(255, 255, 255, 0.24);
+    color: #fff;
+}
+.tag-link-todas {
+    border: 1px solid var(--color-principal);
+}
+.sub-tags-container {
+    margin-top: 8px;
+    margin-left: 16px;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.sub-tags-arrow, .sub-tags-colon {
+    color: var(--color-texto-secundario);
+    font-size: 0.88em;
+    font-weight: 600;
+}
+.tag-link-parent {
+    font-size: 0.85em;
+    padding: 4px 12px;
+}
+.tag-link-sub {
+    font-size: 0.82em;
+    padding: 4px 10px;
+}
+.breadcrumbs {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 0.88rem;
+    margin-bottom: 4px;
+}
+.breadcrumbs a {
+    color: var(--color-principal);
+    text-decoration: none;
+    font-weight: 600;
+}
+.breadcrumbs a:hover {
+    text-decoration: underline;
+}
+.breadcrumb-sep {
+    opacity: 0.5;
+    color: var(--color-texto-secundario);
+}
+.breadcrumb-current {
+    font-weight: 600;
+    color: var(--color-texto-secundario);
+}
+.child-tags-bar {
+    margin-top: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.child-tags-label {
+    font-weight: 600;
+    font-size: 0.85rem;
+    color: var(--color-texto-secundario);
+    margin-right: 2px;
+}
+.child-tag-pill {
+    font-size: 0.84em;
+    padding: 4px 12px;
+    margin: 0;
+}
+
+/* Cabecera contextual en la Ficha de Obra */
+.detalle-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 1.6rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--color-borde);
+}
+.detalle-header-left,
+.detalle-header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.btn-volver-lista,
+.btn-sidebar-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    text-decoration: none;
+    background: var(--color-fondo);
+    color: var(--color-texto);
+    border: 1px solid var(--color-borde);
+    padding: 8px 15px;
+    border-radius: 20px;
+    font-size: 0.86rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+.btn-volver-lista:hover,
+.btn-sidebar-trigger:hover {
+    border-color: var(--color-principal);
+    color: var(--color-principal);
+    background: var(--color-tag-bg);
+}
+.detail-audio-btns {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    vertical-align: middle;
+}
+
+/* Acordeón desplegable de Letra en Ficha */
+.inline-lyrics-card {
+    max-width: 680px;
+    margin: 18px auto 24px;
+    background: var(--color-fondo);
+    border: 1px solid var(--color-borde);
+    border-radius: 12px;
+    overflow: hidden;
+}
+.inline-lyrics-summary {
+    list-style: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 20px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.92rem;
+    color: var(--color-texto);
+    user-select: none;
+    transition: background 0.15s ease;
+}
+.inline-lyrics-summary::-webkit-details-marker { display: none; }
+.inline-lyrics-summary:hover { background: var(--color-tag-bg); }
+.inline-lyrics-caret {
+    transition: transform 0.2s ease;
+    color: var(--color-principal);
+}
+.inline-lyrics-card[open] .inline-lyrics-caret {
+    transform: rotate(180deg);
+}
+.inline-lyrics-content {
+    padding: 16px 24px 20px;
+    border-top: 1px solid var(--color-borde);
+    text-align: center;
+    font-family: 'Lora', serif;
+    font-size: 0.98rem;
+    line-height: 1.65;
+    color: var(--color-texto);
+    max-height: 420px;
+    overflow-y: auto;
+}
+.inline-lyrics-content p {
+    margin: 0 0 4px 0;
+}
+
+/* Sección de Descargas */
+.downloads-section {
+    margin-top: 32px;
+    margin-bottom: 24px;
+}
+.downloads-buttons-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 12px;
+}
+.osmd-loading-msg,
+.no-comments-msg {
+    color: var(--color-texto-secundario);
+    font-size: 0.93rem;
+}
+
+/* Edición inline en Kanban de Ideas */
+.kanban-edit-details {
+    margin: 6px 0;
+}
+.kanban-edit-summary {
+    font-size: 0.75rem;
+    color: var(--color-texto-secundario);
+    cursor: pointer;
+    user-select: none;
+}
+.kanban-edit-summary:hover {
+    color: var(--color-principal);
+}
+.kanban-inline-edit-form {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 6px;
+    padding: 8px;
+    background: var(--color-fondo);
+    border-radius: 8px;
+    border: 1px solid var(--color-borde);
+}
+.kanban-inline-edit-form .ideas-input {
+    font-size: 0.82rem;
+    padding: 6px 10px;
+    min-width: 0;
+}
+
+@media (max-width: 768px) {
+    .filter-row-right {
+        margin-left: 0;
+        width: 100%;
+        justify-content: space-between;
+    }
+    .detalle-header {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .detalle-header-left,
+    .detalle-header-right {
+        justify-content: space-between;
+    }
+}
+
+
+/* ============================================================
+   BÚSQUEDA EN 2 NIVELES, CENTRO DE DESCARGAS/WHATSAPP Y MODO ATRIL
+   ============================================================ */
+
+/* Divisor de coincidencias secundarias (letra / citas / etiquetas) */
+.related-matches-divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 22px 0 14px;
+    color: var(--color-texto-secundario);
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+.related-matches-divider::before,
+.related-matches-divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--color-borde);
+}
+.song-match-hint {
+    margin: 4px 0 0 0 !important;
+    font-size: 0.82rem !important;
+    font-style: italic;
+    color: var(--color-principal) !important;
+    opacity: 0.92;
+}
+
+/* Centro de Descargas y Compartir por Tipo */
+.dl-primary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+}
+.dl-primary-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 14px 18px;
+    background: var(--color-fondo);
+    border: 1px solid var(--color-borde);
+    border-radius: 12px;
+}
+.dl-primary-info {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+.dl-primary-icon {
+    font-size: 1.45rem;
+    flex-shrink: 0;
+}
+.dl-primary-title {
+    font-weight: 700;
+    font-size: 0.92rem;
+    color: var(--color-texto);
+}
+.dl-primary-sub {
+    font-size: 0.78rem;
+    color: var(--color-texto-secundario);
+}
+.dl-primary-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.dl-action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 7px 13px;
+    border-radius: 8px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    font-family: inherit;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all 0.18s ease;
+}
+.dl-action-download {
+    background: var(--color-principal);
+    color: #ffffff;
+    border: 1px solid var(--color-principal);
+}
+.dl-action-download:hover {
+    background: var(--color-acento);
+    border-color: var(--color-acento);
+}
+.dl-action-share {
+    background: var(--color-blanco);
+    color: var(--color-texto);
+    border: 1px solid var(--color-borde);
+}
+.dl-action-share:hover {
+    border-color: #25d366;
+    color: #1da851;
+}
+
+.dl-subgroup {
+    margin-top: 16px;
+    padding: 16px 18px;
+    background: var(--color-fondo);
+    border: 1px solid var(--color-borde);
+    border-radius: 12px;
+}
+.dl-subgroup-title {
+    font-weight: 700;
+    font-size: 0.88rem;
+    color: var(--color-texto);
+    margin-bottom: 10px;
+}
+.dl-particellas-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--color-borde);
+}
+.dl-particellas-hint {
+    font-size: 0.78rem;
+    color: var(--color-texto-secundario);
+}
+.dl-zip-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.dl-quick-sel-btn {
+    background: var(--color-blanco);
+    color: var(--color-texto-secundario);
+    border: 1px solid var(--color-borde);
+    padding: 5px 10px;
+    border-radius: 14px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+.dl-quick-sel-btn:hover {
+    border-color: var(--color-principal);
+    color: var(--color-principal);
+}
+.dl-zip-submit-btn {
+    background: var(--color-principal);
+    color: #ffffff;
+    border: none;
+    padding: 6px 13px;
+    border-radius: 16px;
+    font-size: 0.79rem;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.18s ease;
+}
+.dl-zip-submit-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+.dl-zip-submit-btn:not(:disabled):hover {
+    background: var(--color-acento);
+}
+
+.dl-family-label {
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--color-texto-secundario);
+    margin-bottom: 8px;
+}
+.dl-chips-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+    gap: 8px;
+}
+.dl-part-pill {
+    display: flex;
+    align-items: stretch;
+    background: var(--color-blanco);
+    border: 1px solid var(--color-borde);
+    border-radius: 9px;
+    overflow: hidden;
+    transition: border-color 0.18s ease;
+}
+.dl-part-pill:hover {
+    border-color: var(--color-principal);
+}
+.dl-part-check-wrap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 9px;
+    border-right: 1px solid var(--color-borde);
+    cursor: pointer;
+    background: rgba(0, 0, 0, 0.015);
+}
+.dl-part-check-wrap input {
+    accent-color: var(--color-principal);
+    cursor: pointer;
+    margin: 0;
+}
+.dl-part-main {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 8px 11px;
+    text-decoration: none;
+    color: var(--color-texto);
+    font-size: 0.83rem;
+    font-weight: 600;
+    min-width: 0;
+}
+.dl-part-main:hover {
+    color: var(--color-principal);
+}
+.dl-part-arrow {
+    opacity: 0.55;
+    font-size: 0.78rem;
+}
+.dl-part-share {
+    background: transparent;
+    border: none;
+    border-left: 1px solid var(--color-borde);
+    padding: 0 9px;
+    cursor: pointer;
+    font-size: 0.82rem;
+    opacity: 0.75;
+    transition: background 0.15s, opacity 0.15s;
+}
+.dl-part-share:hover {
+    opacity: 1;
+    background: var(--color-tag-bg);
+}
+
+.dl-digital-details {
+    margin-top: 14px;
+    padding: 10px 16px;
+    border: 1px dashed var(--color-borde);
+    border-radius: 10px;
+}
+.dl-digital-summary {
+    cursor: pointer;
+    font-size: 0.83rem;
+    font-weight: 600;
+    color: var(--color-texto-secundario);
+    user-select: none;
+}
+.dl-digital-summary:hover {
+    color: var(--color-principal);
+}
+
+/* Modal rápido para Compartir en Escritorio (WhatsApp + Copiar Link) y Toast */
+.app-toast {
+    position: fixed;
+    bottom: 28px;
+    left: 50%;
+    transform: translateX(-50%) translateY(16px);
+    background: #2d2b29;
+    color: #fdfbf7;
+    padding: 10px 20px;
+    border-radius: 24px;
+    font-size: 0.86rem;
+    font-weight: 600;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 12000;
+    transition: opacity 0.22s ease, transform 0.22s ease;
+}
+.app-toast.visible {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+}
+body:has(#floating-player:not(.hidden)) .app-toast {
+    bottom: 108px;
+}
+
+.share-quick-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 11500;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+.share-quick-modal.open {
+    display: flex;
+}
+.share-quick-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+}
+.share-quick-card {
+    position: relative;
+    z-index: 1;
+    background: var(--color-blanco);
+    border: 1px solid var(--color-borde);
+    border-radius: 16px;
+    padding: 20px 24px;
+    width: min(380px, 94vw);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.24);
+}
+.share-quick-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+    color: var(--color-texto);
+}
+.share-quick-close {
+    background: none;
+    border: none;
+    color: var(--color-texto-secundario);
+    font-size: 1rem;
+    cursor: pointer;
+}
+.share-quick-sub {
+    margin: 0 0 16px 0;
+    font-size: 0.86rem;
+    color: var(--color-texto-secundario);
+}
+.share-quick-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.btn-share-wa,
+.btn-share-copy {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 11px 16px;
+    border-radius: 10px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    font-family: inherit;
+    text-decoration: none;
+    cursor: pointer;
+    transition: transform 0.15s ease, opacity 0.15s ease;
+}
+.btn-share-wa {
+    background: #25d366;
+    color: #ffffff;
+    border: none;
+}
+.btn-share-wa:hover { opacity: 0.92; transform: translateY(-1px); }
+.btn-share-copy {
+    background: var(--color-fondo);
+    color: var(--color-texto);
+    border: 1px solid var(--color-borde);
+}
+.btn-share-copy:hover { border-color: var(--color-principal); color: var(--color-principal); }
+
+/* ====== MODO ATRIL / CANCIONERO ====== */
+.atril-toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 9100;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 10px 18px;
+    margin-bottom: 16px;
+    background: var(--color-blanco);
+    border: 1px solid var(--color-principal);
+    border-radius: 12px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+}
+.atril-toolbar.hidden { display: none; }
+.atril-toolbar-left,
+.atril-toolbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.atril-badge {
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: rgba(39, 174, 96, 0.15);
+    color: #27ae60;
+}
+.atril-badge.hidden { display: none; }
+.atril-ctrl-btn {
+    background: var(--color-fondo);
+    color: var(--color-texto);
+    border: 1px solid var(--color-borde);
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+}
+.atril-ctrl-btn.active {
+    background: var(--color-principal);
+    color: #fff;
+    border-color: var(--color-principal);
+}
+.atril-exit-btn {
+    background: #c0392b;
+    color: #fff;
+    border-color: #c0392b;
+}
+
+body.modo-atril-active > header,
+body.modo-atril-active > footer,
+body.modo-atril-active .detalle-header,
+body.modo-atril-active .compact-metadata-box,
+body.modo-atril-active .downloads-section,
+body.modo-atril-active .comentarios-seccion,
+body.modo-atril-active .youtube-local-container,
+body.modo-atril-active .tags-container,
+body.modo-atril-active .btn-editar {
+    display: none !important;
+}
+body.modo-atril-active #pjax-container {
+    max-width: 1080px;
+    padding-top: 12px;
+}
+body.modo-atril-active .inline-lyrics-card {
+    max-width: 100%;
+}
+body.modo-atril-active .inline-lyrics-content {
+    max-height: none;
+    padding: 24px;
+}
+
+
+/* ==========================================================================
+   FASE 2: HEADER DIRECTO, TRANSPOSICIÓN 12 TONOS, SYNC PARTITURA,
+   GUITARRA / CEJILLO, CALENDARIO LITÚRGICO CHILENO Y PULIDO EDITORIAL
+   ========================================================================== */
+
+/* ------ 1. Header Simplificado y Emblema ------ */
+.brand-logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+}
+.brand-emblem {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.18);
+    font-size: 0.98rem;
+    line-height: 1;
+}
+[data-theme="dark"] .brand-emblem {
+    background: rgba(204, 164, 45, 0.16);
+}
+
+nav ul {
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.nav-separator {
+    width: 1px;
+    height: 22px;
+    background: rgba(255, 255, 255, 0.28);
+    margin: 0 4px;
+}
+[data-theme="dark"] .nav-separator {
+    background: rgba(204, 164, 45, 0.25);
+}
+
+.header-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    background: rgba(0, 0, 0, 0.12);
+    color: var(--color-header-texto);
+    cursor: pointer;
+    font-size: 0.98rem;
+    transition: transform 0.18s ease, background 0.18s ease;
+}
+.header-icon-btn:hover {
+    background: rgba(255, 255, 255, 0.22);
+    transform: translateY(-1px);
+}
+[data-theme="light"] .hdr-theme-sun { display: none; }
+[data-theme="light"] .hdr-theme-moon { display: inline; }
+[data-theme="dark"] .hdr-theme-sun { display: inline; }
+[data-theme="dark"] .hdr-theme-moon { display: none; }
+
+nav ul li > a.header-auth-link {
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.38);
+    font-size: 0.84rem;
+    padding: 6px 14px;
+}
+[data-theme="dark"] nav ul li > a.header-auth-link {
+    border-color: rgba(204, 164, 45, 0.42);
+}
+nav ul li > a.header-admin-pill {
+    font-size: 0.82rem;
+    padding: 5px 12px;
+    background: rgba(0, 0, 0, 0.16);
+}
+
+/* ------ 2. Hero Editorial del Catálogo + Franja "Hoy en la Liturgia" ------ */
+.catalog-hero-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+.catalog-hero-bar h2 {
+    margin: 0;
+}
+.liturgia-today-strip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: var(--color-blanco);
+    border: 1px solid var(--color-borde);
+    color: var(--color-texto);
+    text-decoration: none;
+    font-size: 0.83rem;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+    transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+}
+.liturgia-today-strip:hover {
+    border-color: var(--color-principal);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(184, 144, 32, 0.12);
+}
+.lts-kicker {
+    color: var(--color-texto-secundario);
+    font-weight: 600;
+}
+.lts-title {
+    font-weight: 600;
+    color: var(--color-texto);
+}
+.lts-badge {
+    font-size: 0.75rem;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--color-tag-bg);
+    color: var(--color-tag-texto);
+    font-weight: 600;
+}
+.lts-arrow {
+    color: var(--color-principal);
+    font-weight: 700;
+    font-size: 0.8rem;
+}
+
+/* ------ 3. Resaltado Visual de Canción Activa / En Reproducción ------ */
+.tarjeta-obra {
+    position: relative;
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+.tarjeta-obra.is-active-track {
+    border-color: var(--color-principal) !important;
+    box-shadow: 0 4px 16px rgba(184, 144, 32, 0.14);
+}
+.tarjeta-obra.is-active-track::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 8px;
+    bottom: 8px;
+    width: 4px;
+    border-radius: 0 4px 4px 0;
+    background: var(--color-principal);
+}
+.tarjeta-obra.is-playing h3 {
+    color: var(--color-principal);
+}
+.song-card-lyricist {
+    opacity: 0.88;
+}
+
+/* ------ 4. Vista Previa de Tarjeta WhatsApp en Modal Compartir ------ */
+.share-quick-card {
+    max-width: 430px !important;
+}
+.share-og-preview-wrap {
+    margin: 8px 0 12px 0;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid var(--color-borde);
+    background: var(--color-fondo);
+}
+.share-og-preview-wrap.hidden {
+    display: none !important;
+}
+.share-og-preview-wrap img {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+/* ------ 5. Partitura OSMD: Selector 12 Tonos y Sincronización Compás <-> Audio ------ */
+.osmd-transpose-select {
+    background: var(--color-blanco);
+    color: var(--color-texto);
+    border: 1px solid var(--color-borde);
+    border-radius: 7px;
+    padding: 5px 8px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+}
+.osmd-xml-dl-btn {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 10px;
+    border-radius: 7px;
+    background: var(--color-tag-bg);
+    color: var(--color-tag-texto);
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-decoration: none;
+    border: 1px solid var(--color-principal);
+}
+.osmd-xml-dl-btn.hidden { display: none; }
+
+.osmd-sync-btn.active {
+    background: var(--color-principal) !important;
+    color: #fff !important;
+    border-color: var(--color-principal) !important;
+}
+.osmd-measure-badge {
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(184, 144, 32, 0.14);
+    color: var(--color-tag-texto);
+    font-variant-numeric: tabular-nums;
+}
+.osmd-measure-badge.hidden { display: none; }
+
+.osmd-sync-hint {
+    font-size: 0.79rem;
+    color: var(--color-texto-secundario);
+    padding: 6px 14px;
+    background: var(--color-fondo-secundario);
+    border-bottom: 1px solid var(--color-borde);
+    text-align: center;
+}
+#osmd-container svg {
+    cursor: pointer;
+}
+.osmd-sync-highlight-rect {
+    fill: rgba(220, 179, 63, 0.22);
+    stroke: rgba(184, 144, 32, 0.82);
+    stroke-width: 2.2px;
+    pointer-events: none;
+    transition: x 0.08s linear, y 0.08s linear, width 0.08s linear, height 0.08s linear;
+}
+
+/* ------ 6. Transpositor Interactivo de Guitarra (Do/C + Cejillo) ------ */
+.sheet-section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin: 26px 0 12px 0;
+}
+.sheet-section-header h4 {
+    margin: 0;
+}
+.sheet-mode-tabs {
+    display: inline-flex;
+    background: var(--color-fondo-secundario);
+    padding: 3px;
+    border-radius: 10px;
+    border: 1px solid var(--color-borde);
+    gap: 3px;
+}
+.sheet-mode-tab {
+    background: transparent;
+    border: none;
+    color: var(--color-texto-secundario);
+    padding: 6px 13px;
+    border-radius: 7px;
+    font-size: 0.83rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.16s ease;
+}
+.sheet-mode-tab.active {
+    background: var(--color-blanco);
+    color: var(--color-principal);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.07);
+}
+
+.interactive-chords-panel {
+    background: var(--color-blanco);
+    border: 1px solid var(--color-borde);
+    border-radius: 14px;
+    overflow: hidden;
+    margin-bottom: 24px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
+}
+.interactive-chords-panel.hidden,
+.pdf-viewer-container.hidden {
+    display: none !important;
+}
+.chord-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 12px 18px;
+    background: var(--color-fondo-secundario);
+    border-bottom: 1px solid var(--color-borde);
+}
+.chord-toolbar-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.chord-toolbar-label {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--color-texto-secundario);
+    margin-right: 2px;
+}
+.chord-btn {
+    background: var(--color-blanco);
+    color: var(--color-texto);
+    border: 1px solid var(--color-borde);
+    border-radius: 8px;
+    padding: 5px 11px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease;
+}
+.chord-btn:hover {
+    border-color: var(--color-principal);
+    color: var(--color-principal);
+}
+.chord-btn.hidden { display: none; }
+.chord-semi-badge {
+    min-width: 92px;
+    text-align: center;
+    font-size: 0.83rem;
+    font-weight: 700;
+    padding: 5px 10px;
+    border-radius: 8px;
+    background: var(--color-tag-bg);
+    color: var(--color-tag-texto);
+    font-variant-numeric: tabular-nums;
+}
+.notation-segmented {
+    display: inline-flex;
+    border: 1px solid var(--color-borde);
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--color-blanco);
+}
+.notation-btn {
+    border: none;
+    background: transparent;
+    color: var(--color-texto-secundario);
+    padding: 5px 10px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+}
+.notation-btn.active {
+    background: var(--color-principal);
+    color: #fff;
+}
+
+.capo-assistant-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 10px 18px;
+    background: rgba(184, 144, 32, 0.10);
+    border-bottom: 1px solid var(--color-borde);
+    font-size: 0.85rem;
+}
+.capo-assistant-bar.hidden { display: none; }
+.capo-toggle-btn {
+    background: var(--color-principal);
+    color: #fff;
+    border: none;
+    border-radius: 999px;
+    padding: 5px 13px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+}
+.capo-toggle-btn.active {
+    background: var(--color-texto);
+}
+
+.chord-sheet-body {
+    padding: 22px 26px;
+    overflow-x: auto;
+    line-height: 1.5;
+}
+.cs-blank {
+    height: 14px;
+}
+.cs-section {
+    font-weight: 700;
+    font-size: 0.86em;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-texto-secundario);
+    margin: 12px 0 3px 0;
+}
+.cs-chords {
+    margin: 4px 0 0 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-weight: 700;
+    font-size: 0.94em;
+    color: var(--color-principal);
+    white-space: pre;
+    line-height: 1.25;
+}
+.cs-lyric {
+    font-family: 'Lora', Georgia, serif;
+    font-size: 1.04em;
+    color: var(--color-texto);
+    margin: 0 0 4px 0;
+}
+.chord-reflexion-box {
+    margin: 0 22px 22px 22px;
+    padding: 14px 18px;
+    border-radius: 10px;
+    background: var(--color-fondo);
+    border-left: 3px solid var(--color-principal);
+    font-size: 0.9rem;
+}
+.chord-reflexion-box.hidden { display: none; }
+.chord-reflexion-box p { margin: 6px 0 0 0; font-style: italic; color: var(--color-texto-secundario); }
+
+/* ------ 7. Calendario Litúrgico y Santoral Chileno ------ */
+.cal-page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+.cal-kicker {
+    display: block;
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--color-principal);
+    margin-bottom: 2px;
+}
+.cal-page-header h2 {
+    margin: 0;
+}
+.cal-date-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.cal-date-form input[type="date"] {
+    padding: 7px 12px;
+    border-radius: 9px;
+    border: 1px solid var(--color-borde);
+    background: var(--color-blanco);
+    color: var(--color-texto);
+    font-family: inherit;
+    font-size: 0.88rem;
+    font-weight: 600;
+}
+
+.cal-quick-pills {
+    display: flex;
+    gap: 7px;
+    overflow-x: auto;
+    padding: 4px 0 12px 0;
+    margin-bottom: 10px;
+    scrollbar-width: thin;
+}
+.cal-quick-pill {
+    flex-shrink: 0;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: var(--color-blanco);
+    border: 1px solid var(--color-borde);
+    color: var(--color-texto-secundario);
+    text-decoration: none;
+    font-size: 0.8rem;
+    font-weight: 600;
+    transition: all 0.16s ease;
+}
+.cal-quick-pill:hover,
+.cal-quick-pill.active {
+    background: var(--color-principal);
+    color: #fff;
+    border-color: var(--color-principal);
+}
+
+.cal-hero-card {
+    position: relative;
+    background: var(--color-blanco);
+    border: 1px solid var(--color-borde);
+    border-left: 6px solid var(--lit-color, var(--color-principal));
+    border-radius: 16px;
+    padding: 24px 28px;
+    margin-bottom: 28px;
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.04);
+}
+.cal-hero-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+}
+.cal-human-date {
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--color-texto-secundario);
+}
+.cal-badges-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+}
+.cal-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: var(--color-fondo);
+    border: 1px solid var(--color-borde);
+    color: var(--color-texto);
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+.cal-pill-chile {
+    background: rgba(176, 42, 42, 0.08);
+    border-color: rgba(176, 42, 42, 0.25);
+}
+.cal-pill-maria {
+    background: rgba(184, 144, 32, 0.14);
+    border-color: rgba(184, 144, 32, 0.35);
+    color: var(--color-tag-texto);
+}
+.cal-color-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+}
+.cal-day-title {
+    font-size: 1.72rem;
+    margin: 4px 0 4px 0;
+    line-height: 1.25;
+}
+.cal-day-grade {
+    margin: 0 0 14px 0;
+    font-size: 0.92rem;
+    color: var(--color-texto-secundario);
+}
+
+.cal-santoral-box {
+    background: var(--color-fondo);
+    border: 1px solid var(--color-borde);
+    border-radius: 12px;
+    padding: 14px 18px;
+    margin-bottom: 14px;
+}
+.cal-saint-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.cal-saint-scope {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--color-texto-secundario);
+}
+.cal-saint-item p {
+    margin: 5px 0 0 0;
+    font-size: 0.88rem;
+    color: var(--color-texto-secundario);
+}
+
+.cal-rubrics-bar {
+    padding-top: 12px;
+    border-top: 1px solid var(--color-borde);
+}
+.cal-rubric-chips {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+}
+.cal-rubric-chip {
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 999px;
+}
+.cal-rubric-chip.on {
+    background: rgba(46, 125, 71, 0.14);
+    color: #2e7d47;
+}
+.cal-rubric-chip.off {
+    background: rgba(140, 130, 115, 0.15);
+    color: var(--color-texto-secundario);
+}
+.cal-citations-label {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--color-tag-texto);
+}
+.cal-rubric-note {
+    margin: 0;
+    font-size: 0.83rem;
+    color: var(--color-texto-secundario);
+}
+
+.cal-repertoire-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+.cal-repertoire-header h3 { margin: 0; }
+.cal-repertoire-sub {
+    margin: 2px 0 0 0;
+    font-size: 0.86rem;
+    color: var(--color-texto-secundario);
+}
+.cal-group-heading {
+    font-size: 1rem;
+    margin: 20px 0 10px 0;
+    color: var(--color-texto);
+}
+
+.cal-upcoming-section {
+    margin-top: 38px;
+    padding-top: 24px;
+    border-top: 1px solid var(--color-borde);
+}
+.cal-upcoming-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 12px;
+    margin-top: 14px;
+}
+.cal-upcoming-card {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: var(--color-blanco);
+    border: 1px solid var(--color-borde);
+    text-decoration: none;
+    color: var(--color-texto);
+    transition: border-color 0.16s ease, transform 0.16s ease;
+}
+.cal-upcoming-card:hover {
+    border-color: var(--color-principal);
+    transform: translateY(-2px);
+}
+.cal-upcoming-date {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.8rem;
+    color: var(--color-texto-secundario);
+}
+.cal-today-tag {
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--color-principal);
+    color: #fff;
+}
+.cal-upcoming-title {
+    font-family: 'Lora', serif;
+    font-weight: 700;
+    font-size: 0.95rem;
+    line-height: 1.3;
+}
+.cal-upcoming-grade {
+    font-size: 0.76rem;
+    color: var(--color-texto-secundario);
+}
+
+@media (max-width: 768px) {
+    .cal-hero-card { padding: 18px; }
+    .cal-day-title { font-size: 1.35rem; }
+    .chord-sheet-body { padding: 16px; }
+    .nav-separator { display: none; }
+}
+
+
+/* ==========================================================================
+   FASE 3: CANCIONERO 2 COLUMNAS, BARRA OSMD UNIFICADA, DURACIÓN mm:ss,
+   WAVEFORM ACÚSTICA INTERACTIVA Y PESTAÑAS LIMPIAS EN FICHA DE OBRA
+   ========================================================================== */
+
+/* ------ 1. Duración mm:ss en Tarjetas ------ */
+.song-duration-pill {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--color-texto-secundario);
+    font-variant-numeric: tabular-nums;
+    padding: 2px 6px;
+    opacity: 0.88;
+}
+
+/* ------ 2. Waveform Acústica en Reproductor Flotante ------ */
+.fp-seek.hidden {
+    display: none !important;
+}
+.fp-waveform {
+    flex: 1 1 auto;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    cursor: pointer;
+    padding: 2px 0;
+    user-select: none;
+    touch-action: none;
+}
+.fp-wf-bar {
+    flex: 1 1 0;
+    min-width: 2px;
+    border-radius: 2px;
+    background: rgba(145, 134, 118, 0.34);
+    transition: background-color 0.1s ease, transform 0.12s ease;
+}
+[data-theme="dark"] .fp-wf-bar {
+    background: rgba(234, 227, 217, 0.22);
+}
+.fp-wf-bar.is-played {
+    background: var(--color-principal);
+}
+.fp-waveform:hover .fp-wf-bar {
+    background: rgba(145, 134, 118, 0.48);
+}
+.fp-waveform:hover .fp-wf-bar.is-played {
+    background: var(--color-acento);
+}
+
+/* ------ 3. Franja Acústica (Waveform) en Ficha de Canción ------ */
+.detail-waveform-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 18px;
+    margin: 14px 0 20px 0;
+    background: var(--color-blanco);
+    border: 1px solid var(--color-borde);
+    border-radius: 14px;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.03);
+}
+.detail-wf-play {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: none;
+    background: var(--color-principal);
+    color: #fff;
+    font-size: 0.95rem;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.16s ease, background 0.16s ease;
+}
+.detail-wf-play:hover {
+    background: var(--color-acento);
+    transform: scale(1.04);
+}
+.detail-wf-bars {
+    flex: 1 1 auto;
+    height: 38px;
+    display: flex;
+    align-items: center;
+    gap: 2.5px;
+    cursor: pointer;
+    user-select: none;
+    touch-action: none;
+}
+.detail-wf-bar {
+    flex: 1 1 0;
+    min-width: 2px;
+    border-radius: 2px;
+    background: rgba(142, 130, 112, 0.28);
+    transition: background-color 0.1s ease;
+}
+[data-theme="dark"] .detail-wf-bar {
+    background: rgba(234, 227, 217, 0.20);
+}
+.detail-wf-bar.is-played {
+    background: var(--color-principal);
+}
+.detail-wf-time {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--color-texto-secundario);
+    font-variant-numeric: tabular-nums;
+    min-width: 44px;
+    text-align: right;
+    flex-shrink: 0;
+}
+
+/* ------ 4. Pestañas Limpias de Secciones en Ficha de Obra ------ */
+.obra-tabs-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin: 18px 0 18px 0;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--color-borde);
+}
+.obra-tabs-list {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.obra-tab-btn {
+    background: var(--color-fondo-secundario);
+    color: var(--color-texto-secundario);
+    border: 1px solid var(--color-borde);
+    border-radius: 10px;
+    padding: 8px 15px;
+    font-size: 0.86rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.16s ease;
+}
+.obra-tab-btn:hover {
+    color: var(--color-texto);
+    border-color: var(--color-principal);
+}
+.obra-tab-btn.active {
+    background: var(--color-principal);
+    color: #fff;
+    border-color: var(--color-principal);
+    box-shadow: 0 3px 10px rgba(184, 144, 32, 0.20);
+}
+.obra-tab-expand-all {
+    background: transparent;
+    color: var(--color-texto-secundario);
+    border: 1px dashed var(--color-borde);
+    border-radius: 9px;
+    padding: 6px 12px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+}
+.obra-tab-expand-all:hover,
+.obra-tab-expand-all.active {
+    color: var(--color-principal);
+    border-color: var(--color-principal);
+}
+.obra-tab-panel.tab-hidden {
+    display: none !important;
+}
+/* Dentro de una pestaña activa, evitar títulos duplicados redundantes arriba */
+.obra-tabs-bar ~ #panel-score .partitura-header {
+    display: none;
+}
+body.modo-atril-active .obra-tabs-bar,
+body.modo-atril-active .detail-waveform-card {
+    display: none !important;
+}
+
+/* ------ 5. Rediseño Unificado de Barra y Papel de Partitura OSMD ------ */
+#score-wrapper {
+    background-color: var(--color-blanco) !important;
+    color: var(--color-texto) !important;
+    border: 1px solid var(--color-borde) !important;
+    border-radius: 14px !important;
+    padding: 0 !important;
+    margin-top: 12px !important;
+    overflow: hidden;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04) !important;
+}
+#score-wrapper .osmd-controls {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0 !important;
+    padding: 10px 16px !important;
+    background: var(--color-fondo-secundario) !important;
+    color: var(--color-texto) !important;
+    border-bottom: 1px solid var(--color-borde);
+}
+.osmd-ctrl-group {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+}
+.osmd-ctrl-label {
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-texto-secundario);
+}
+.osmd-pill-stepper {
+    display: inline-flex;
+    align-items: center;
+    background: var(--color-blanco);
+    border: 1px solid var(--color-borde);
+    border-radius: 9px;
+    overflow: hidden;
+}
+#score-wrapper .osmd-controls button.osmd-step-btn,
+#score-wrapper .osmd-controls button.osmd-zoom-readout {
+    background: transparent !important;
+    color: var(--color-texto) !important;
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 6px 11px !important;
+    font-size: 0.83rem !important;
+    font-weight: 700 !important;
+    font-family: inherit;
+    cursor: pointer;
+}
+#score-wrapper .osmd-controls button.osmd-step-btn:hover,
+#score-wrapper .osmd-controls button.osmd-zoom-readout:hover {
+    background: rgba(184, 144, 32, 0.14) !important;
+    color: var(--color-principal) !important;
+}
+#score-wrapper .osmd-controls button.osmd-zoom-readout {
+    border-left: 1px solid var(--color-borde) !important;
+    border-right: 1px solid var(--color-borde) !important;
+    min-width: 54px;
+    font-variant-numeric: tabular-nums;
+}
+#score-wrapper .osmd-transpose-select {
+    background: transparent !important;
+    color: var(--color-texto) !important;
+    border: none !important;
+    border-left: 1px solid var(--color-borde) !important;
+    border-right: 1px solid var(--color-borde) !important;
+    border-radius: 0 !important;
+    padding: 6px 10px !important;
+    font-size: 0.83rem !important;
+    font-weight: 700 !important;
+    outline: none;
+}
+#score-wrapper .osmd-transpose-select option {
+    background: var(--color-blanco);
+    color: var(--color-texto);
+}
+#score-wrapper .osmd-controls button.osmd-btn-pill {
+    background: var(--color-blanco) !important;
+    color: var(--color-texto) !important;
+    border: 1px solid var(--color-borde) !important;
+    border-radius: 9px !important;
+    padding: 6px 12px !important;
+    font-size: 0.83rem !important;
+    font-weight: 600 !important;
+    font-family: inherit;
+}
+#score-wrapper .osmd-controls button.osmd-btn-pill:hover {
+    border-color: var(--color-principal) !important;
+    color: var(--color-principal) !important;
+}
+.osmd-status-pill {
+    font-size: 0.76rem;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(184, 144, 32, 0.16);
+    color: var(--color-principal);
+}
+.osmd-status-pill.hidden { display: none; }
+
+#osmd-container {
+    margin-top: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    background-color: #fbf8f1 !important;
+    color: #222 !important;
+    padding: 12px 14px;
+    box-sizing: border-box;
+    transition: opacity 0.14s ease;
+}
+#osmd-container.is-busy {
+    opacity: 0.55;
+}
+
+/* ------ 6. Cancionero Editorial a 2 Columnas para Guitarra ------ */
+.chord-stepper {
+    display: inline-flex;
+    align-items: center;
+    background: var(--color-blanco);
+    border: 1px solid var(--color-borde);
+    border-radius: 9px;
+    overflow: hidden;
+}
+.chord-step-btn {
+    background: transparent;
+    color: var(--color-texto);
+    border: none;
+    padding: 6px 11px;
+    font-size: 0.83rem;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+}
+.chord-step-btn:hover {
+    background: rgba(184, 144, 32, 0.14);
+    color: var(--color-principal);
+}
+.chord-stepper .chord-semi-badge {
+    border-radius: 0;
+    border-left: 1px solid var(--color-borde);
+    border-right: 1px solid var(--color-borde);
+    background: transparent;
+    color: var(--color-principal);
+    min-width: 112px;
+    padding: 6px 12px;
+}
+.chord-reset-pill {
+    background: transparent;
+    color: var(--color-texto-secundario);
+    border: 1px dashed var(--color-borde);
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+}
+.chord-reset-pill:hover {
+    color: var(--color-principal);
+    border-color: var(--color-principal);
+}
+.chord-reset-pill.hidden { display: none; }
+
+.chord-capo-select {
+    background: var(--color-blanco);
+    color: var(--color-texto);
+    border: 1px solid var(--color-borde);
+    border-radius: 9px;
+    padding: 6px 10px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+}
+.capo-quick-chip {
+    background: rgba(184, 144, 32, 0.14);
+    color: var(--color-tag-texto);
+    border: 1px solid rgba(184, 144, 32, 0.38);
+    border-radius: 999px;
+    padding: 5px 11px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+.capo-quick-chip:hover {
+    background: var(--color-principal);
+    color: #fff;
+}
+.capo-quick-chip.hidden { display: none; }
+
+.chord-zoom-pair {
+    display: inline-flex;
+    border: 1px solid var(--color-borde);
+    border-radius: 9px;
+    overflow: hidden;
+    background: var(--color-blanco);
+}
+.chord-zoom-pair .chord-icon-btn {
+    border: none;
+    border-radius: 0;
+}
+.chord-zoom-pair .chord-icon-btn + .chord-icon-btn {
+    border-left: 1px solid var(--color-borde);
+}
+.chord-icon-btn {
+    background: var(--color-blanco);
+    color: var(--color-texto);
+    border: 1px solid var(--color-borde);
+    border-radius: 9px;
+    padding: 6px 10px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+}
+.chord-icon-btn:hover {
+    border-color: var(--color-principal);
+    color: var(--color-principal);
+}
+
+.chord-orig-capo-note {
+    padding: 8px 22px;
+    font-size: 0.81rem;
+    color: var(--color-texto-secundario);
+    background: rgba(184, 144, 32, 0.06);
+    border-bottom: 1px solid var(--color-borde);
+}
+.chord-orig-capo-note.hidden { display: none; }
+
+.chord-sheet-body {
+    padding: 24px 28px !important;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+}
+.chord-sheet-body.is-two-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 36px;
+}
+.chord-sheet-body.is-two-columns .cs-column:first-child {
+    border-right: 1px solid var(--color-borde);
+    padding-right: 24px;
+}
+.cs-column {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+.cs-stanza {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+.cs-pair {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+.cs-chord-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 1px;
+}
+.cs-chord-only {
+    padding: 4px 10px;
+    border-left: 2px solid var(--color-principal);
+    background: rgba(184, 144, 32, 0.06);
+    border-radius: 0 6px 6px 0;
+    width: fit-content;
+}
+.cs-chord-tok {
+    display: inline-block;
+    font-family: 'Inter', sans-serif;
+    font-weight: 700;
+    font-size: 0.86em;
+    color: var(--color-tag-texto);
+    background: rgba(184, 144, 32, 0.13);
+    padding: 1px 7px;
+    border-radius: 5px;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+}
+[data-theme="dark"] .cs-chord-tok {
+    color: #f0ca5b;
+    background: rgba(204, 164, 45, 0.16);
+}
+.cs-repeat-tok {
+    font-size: 0.78em;
+    font-weight: 700;
+    color: var(--color-texto-secundario);
+    font-style: italic;
+}
+.cs-lyric {
+    font-family: 'Lora', Georgia, serif;
+    font-size: 1.03em;
+    line-height: 1.42;
+    color: var(--color-texto);
+    margin: 0 !important;
+}
+
+/* ------ 7. Caja Separada de Devoción Popular (Mes de María) en Calendario ------ */
+.cal-devotion-box {
+    margin-top: 24px;
+    border: 1px dashed var(--color-borde);
+    border-radius: 12px;
+    background: var(--color-blanco);
+    overflow: hidden;
+}
+.cal-devotion-summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 18px;
+    cursor: pointer;
+    font-size: 0.88rem;
+    color: var(--color-texto-secundario);
+    list-style: none;
+}
+.cal-devotion-summary::-webkit-details-marker { display: none; }
+.cal-devotion-count {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--color-principal);
+    white-space: nowrap;
+}
+.cal-devotion-list {
+    padding: 0 16px 16px 16px;
+}
+
+@media (max-width: 860px) {
+    .chord-sheet-body.is-two-columns {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 20px;
+    }
+    .chord-sheet-body.is-two-columns .cs-column:first-child {
+        border-right: none;
+        padding-right: 0;
+        border-bottom: 1px solid var(--color-borde);
+        padding-bottom: 18px;
+    }
+}
+
+
+/* ==========================================================================
+   FASE 4: SISTEMA EDITORIAL DE ALTO CONTRASTE, HEADER LIMPIO, CERO SALTOS DE
+   LAYOUT Y ARMONIZACIÓN COMPLETA DE VISORES (CLARO + OSCURO)
+   ========================================================================== */
+
+:root {
+    --color-principal: #997212;
+    --color-acento: #b2871a;
+    --color-on-principal: #ffffff;
+    --color-fondo: #f6f2e8;
+    --color-fondo-secundario: #ece5d6;
+    --color-blanco: #ffffff;
+    --color-boton-nav: rgba(153, 114, 18, 0.09);
+    --color-texto: #1e1c19;
+    --color-texto-secundario: #5c554c;
+    --color-tag-bg: #f0e9da;
+    --color-tag-texto: #765508;
+    --color-borde: #ded5c3;
+
+    --color-header-bg: rgba(251, 249, 243, 0.94);
+    --color-header-texto: #1e1c19;
+    --color-header-btn-bg: transparent;
+    --color-footer-bg: #ebe4d5;
+    --color-footer-texto: #5c554c;
+    --color-btn-bg: var(--color-principal);
+    --color-btn-texto: var(--color-on-principal);
+    --color-btn-borde: transparent;
+}
+
+[data-theme="dark"] {
+    --color-fondo: #131211;
+    --color-blanco: #1c1b19;
+    --color-fondo-secundario: #252320;
+    --color-texto: #f3efe7;
+    --color-texto-secundario: #a8a095;
+    --color-principal: #dfb84a;
+    --color-acento: #ecc965;
+    --color-on-principal: #161410;
+    --color-boton-nav: rgba(223, 184, 74, 0.12);
+    --color-tag-bg: #282521;
+    --color-tag-texto: #e7c564;
+    --color-borde: #34302b;
+
+    --color-header-bg: rgba(21, 20, 18, 0.94);
+    --color-header-texto: #f3efe7;
+    --color-header-btn-bg: transparent;
+    --color-footer-bg: #171614;
+    --color-footer-texto: #9b9388;
+    --color-btn-bg: #26231f;
+    --color-btn-texto: #f3efe7;
+    --color-btn-borde: #3b3630;
+}
+
+/* Regla global autoritativa para elementos ocultos */
+.hidden {
+    display: none !important;
+}
+
+/* Barra superior sutil de progreso PJAX */
+.pjax-top-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 2.5px;
+    width: 0;
+    background: var(--color-principal);
+    z-index: 12000;
+    pointer-events: none;
+    opacity: 0;
+    transition: width 0.25s ease, opacity 0.2s ease;
+}
+.pjax-top-bar.loading {
+    width: 72%;
+    opacity: 1;
+}
+.pjax-top-bar.done {
+    width: 100%;
+    opacity: 0;
+}
+
+/* ------ 1. Header y Footer Editoriales (Sin bloque pesado color mostaza) ------ */
+header {
+    position: sticky;
+    top: 0;
+    z-index: 8500;
+    background-color: var(--color-header-bg) !important;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: var(--color-header-texto) !important;
+    padding: 0.72rem 0 !important;
+    margin-bottom: 1.75rem !important;
+    box-shadow: none !important;
+    border-bottom: 1px solid var(--color-borde) !important;
+}
+.brand-logo {
+    color: var(--color-texto) !important;
+    text-shadow: none !important;
+    font-size: 1.38rem !important;
+}
+.brand-emblem {
+    background: var(--color-principal) !important;
+    color: var(--color-on-principal) !important;
+    width: 28px !important;
+    height: 28px !important;
+    border-radius: 7px !important;
+    font-size: 0.9rem !important;
+}
+nav ul li > a {
+    background: transparent !important;
+    color: var(--color-texto-secundario) !important;
+    border: 1px solid transparent !important;
+    border-radius: 9px !important;
+    padding: 6px 13px !important;
+    font-size: 0.88rem !important;
+    font-weight: 600 !important;
+    box-shadow: none !important;
+}
+nav ul li > a:hover {
+    background: var(--color-boton-nav) !important;
+    color: var(--color-texto) !important;
+    transform: none !important;
+    box-shadow: none !important;
+}
+nav ul li > a.nav-active,
+[data-theme="dark"] nav ul li > a.nav-active {
+    background: var(--color-tag-bg) !important;
+    color: var(--color-tag-texto) !important;
+    border-color: rgba(184, 144, 32, 0.28) !important;
+    font-weight: 700 !important;
+    box-shadow: none !important;
+}
+.nav-separator {
+    background: var(--color-borde) !important;
+    border-left: none !important;
+    width: 1px;
+    height: 20px;
+}
+.header-icon-btn {
+    background: var(--color-fondo-secundario) !important;
+    border: 1px solid var(--color-borde) !important;
+    color: var(--color-texto) !important;
+    width: 34px !important;
+    height: 34px !important;
+}
+.header-icon-btn:hover {
+    border-color: var(--color-principal) !important;
+    background: var(--color-tag-bg) !important;
+}
+nav ul li > a.header-auth-link {
+    border: 1px solid var(--color-borde) !important;
+    color: var(--color-texto) !important;
+    background: var(--color-blanco) !important;
+    border-radius: 9px !important;
+}
+nav ul li > a.header-auth-link:hover {
+    border-color: var(--color-principal) !important;
+    color: var(--color-tag-texto) !important;
+}
+nav ul li > a.header-admin-pill {
+    background: var(--color-fondo-secundario) !important;
+    border: 1px solid var(--color-borde) !important;
+    color: var(--color-texto-secundario) !important;
+}
+
+footer {
+    border-top: 1px solid var(--color-borde) !important;
+    padding: 1.8rem 1rem !important;
+}
+
+/* ------ 2. Contraste Perfecto sobre Botones Dorados (Claro + Oscuro) ------ */
+.ui-polished .category-pill.active,
+.ui-polished .sort-button.active,
+.category-pill.active,
+.sort-button.active,
+.list-play-btn,
+.detail-play-btn,
+.fp-play-btn,
+.detail-wf-play,
+.ensamble-preset-btn.active,
+.notation-btn.active,
+.capo-toggle-btn,
+.capo-quick-chip:hover,
+.cal-quick-pill.active,
+.cal-quick-pill:hover,
+.cal-today-tag,
+.btn-guardar,
+.tag-link:hover,
+.atril-ctrl-btn.active,
+.instrument-checkbox-item input:checked + label::before {
+    color: var(--color-on-principal) !important;
+}
+
+/* ------ 3. Filas de Canción Limpias y Respirables ------ */
+.ui-polished .tarjeta-obra,
+.tarjeta-obra {
+    padding: 14px 20px !important;
+    border-radius: 12px !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02) !important;
+}
+.ui-polished .tarjeta-obra:hover,
+.tarjeta-obra:hover {
+    transform: translateY(-1px) !important;
+    border-color: var(--color-principal) !important;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06) !important;
+}
+.resource-text-chip {
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 6px;
+    color: var(--color-texto-secundario);
+    background: var(--color-fondo-secundario);
+    border: 1px solid var(--color-borde);
+    letter-spacing: 0.01em;
+}
+.ui-polished .categoria-tag,
+.categoria-tag {
+    font-size: 0.70rem !important;
+    font-weight: 600 !important;
+    padding: 3px 9px !important;
+    border-radius: 6px !important;
+    background: transparent !important;
+    color: var(--color-texto-secundario) !important;
+    border: 1px solid var(--color-borde) !important;
+    text-transform: none !important;
+    letter-spacing: 0 !important;
+}
+@media (hover: hover) and (min-width: 769px) {
+    .tarjeta-obra .btn-add-queue {
+        opacity: 0;
+        transition: opacity 0.16s ease, transform 0.16s ease;
+    }
+    .tarjeta-obra:hover .btn-add-queue,
+    .tarjeta-obra:focus-within .btn-add-queue,
+    .tarjeta-obra .btn-add-queue.added {
+        opacity: 1;
+    }
+}
+
+/* ------ 4. Ficha de Canción Editorial y Pestañas con Subrayado Limpio ------ */
+.detalle-obra {
+    padding: 30px 38px !important;
+    border-radius: 16px !important;
+}
+.detalle-header {
+    padding-bottom: 14px;
+    margin-bottom: 20px !important;
+    border-bottom: 1px solid var(--color-borde);
+}
+.obra-hero {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-bottom: 18px;
+}
+.obra-hero-main {
+    text-align: left;
+}
+.detalle-obra h2.obra-hero-title {
+    justify-content: flex-start !important;
+    font-size: 2.05rem !important;
+    margin: 0 0 6px 0 !important;
+    line-height: 1.2;
+}
+.obra-credits-line {
+    margin: 0 0 6px 0;
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--color-texto-secundario);
+    line-height: 1.45;
+}
+.obra-hero .song-subtitle {
+    margin: 2px 0 0 0;
+    font-size: 0.95rem;
+}
+.detail-waveform-card {
+    margin: 2px 0 4px 0 !important;
+    padding: 10px 16px !important;
+    background: var(--color-fondo-secundario) !important;
+    border: 1px solid var(--color-borde) !important;
+    border-radius: 12px !important;
+    box-shadow: none !important;
+}
+.detail-wf-fallback-label {
+    flex: 1;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--color-texto-secundario);
+}
+
+/* Pestañas editoriales con subrayado limpio (cero exceso de cajas) */
+.obra-tabs-bar {
+    margin: 14px 0 20px 0 !important;
+    padding-bottom: 0 !important;
+    border-bottom: 1px solid var(--color-borde) !important;
+    gap: 12px;
+}
+.obra-tabs-list {
+    gap: 4px !important;
+}
+.obra-tab-btn {
+    background: transparent !important;
+    border: none !important;
+    border-bottom: 2.5px solid transparent !important;
+    border-radius: 0 !important;
+    padding: 10px 14px !important;
+    margin-bottom: -1px;
+    font-size: 0.9rem !important;
+    font-weight: 600 !important;
+    color: var(--color-texto-secundario) !important;
+    box-shadow: none !important;
+}
+.obra-tab-btn:hover {
+    color: var(--color-texto) !important;
+}
+.obra-tab-btn.active {
+    background: transparent !important;
+    color: var(--color-texto) !important;
+    font-weight: 700 !important;
+    border-bottom-color: var(--color-principal) !important;
+    box-shadow: none !important;
+}
+.obra-tab-expand-all {
+    border: none !important;
+    font-size: 0.8rem !important;
+    padding: 6px 10px !important;
+    margin-bottom: 4px;
+}
+.obra-tabs-bar ~ #panel-pdf .sheet-section-header h4,
+.obra-tabs-bar ~ #panel-video h4,
+.obra-tabs-bar ~ #panel-downloads > .downloads-section > h4 {
+    display: none;
+}
+.obra-tabs-bar ~ #panel-pdf .sheet-section-header {
+    margin-top: 0;
+    justify-content: flex-end;
+}
+
+/* ------ 5. Armonización Total de Controles de Instrumentos, OSMD y PDF ------ */
+#score-content-container .instrument-controls-container {
+    background: var(--color-fondo-secundario) !important;
+    color: var(--color-texto) !important;
+    border: 1px solid var(--color-borde) !important;
+    border-radius: 12px !important;
+    padding: 10px 14px !important;
+    margin: 0 0 12px 0 !important;
+}
+#score-content-container .instrument-controls-container label {
+    color: var(--color-texto) !important;
+}
+.ensambles-preset-container {
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 0 0 8px 0 !important;
+    margin: 0 0 8px 0 !important;
+    border-bottom: 1px solid var(--color-borde) !important;
+    box-shadow: none !important;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.ensambles-inline-label {
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--color-texto-secundario);
+}
+.ensamble-preset-btn {
+    padding: 5px 13px !important;
+    font-size: 0.83rem !important;
+    border-radius: 8px !important;
+    background: var(--color-blanco) !important;
+    color: var(--color-texto) !important;
+    border: 1px solid var(--color-borde) !important;
+    box-shadow: none !important;
+}
+.ensamble-preset-btn:hover {
+    border-color: var(--color-principal) !important;
+    color: var(--color-tag-texto) !important;
+    transform: none !important;
+}
+.ensamble-preset-btn.active {
+    background: var(--color-principal) !important;
+    color: var(--color-on-principal) !important;
+    border-color: var(--color-principal) !important;
+}
+
+.instr-filter-details summary {
+    list-style: none;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.83rem;
+    font-weight: 600;
+    color: var(--color-texto-secundario);
+    padding: 2px 0;
+}
+.instr-filter-details summary::-webkit-details-marker { display: none; }
+.instr-filter-details summary:hover { color: var(--color-texto); }
+.instr-filter-body {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--color-borde);
+}
+.instrument-family-group {
+    border-top-color: var(--color-borde) !important;
+}
+.family-separator {
+    border-left-color: var(--color-borde) !important;
+}
+
+/* Asegurar que el botón activo de Seguir Audio conserve su color dorado sobre .osmd-btn-pill */
+#score-wrapper .osmd-controls button.osmd-sync-btn.active {
+    background: var(--color-principal) !important;
+    color: var(--color-on-principal) !important;
+    border-color: var(--color-principal) !important;
+}
+.osmd-skeleton-msg {
+    min-height: 480px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.92rem;
+    color: #5c554c;
+}
+#osmd-container {
+    min-height: 480px;
+    background-color: #f9f6ee !important;
+}
+[data-theme="dark"] #osmd-container {
+    /* Papel pergamino suave sin encandilar en modo oscuro pero con máxima legibilidad para tinta musical negra */
+    background-color: #eee8da !important;
+}
+
+/* Controles PDF sobrios y contenedor con altura reservada (cero salto al cargar) */
+.pdf-controls {
+    background: var(--color-fondo-secundario) !important;
+    border-radius: 12px 12px 0 0 !important;
+    border-bottom: none !important;
+}
+.pdf-btn {
+    background: var(--color-blanco) !important;
+    color: var(--color-texto) !important;
+    border: 1px solid var(--color-borde) !important;
+    border-radius: 8px !important;
+    font-size: 0.82rem !important;
+    padding: 5px 12px !important;
+}
+.pdf-btn:hover {
+    border-color: var(--color-principal) !important;
+    color: var(--color-tag-texto) !important;
+    transform: none !important;
+}
+.pdf-open-btn {
+    background: var(--color-principal) !important;
+    color: var(--color-on-principal) !important;
+    border-color: var(--color-principal) !important;
+}
+.pdf-open-btn:hover {
+    background: var(--color-acento) !important;
+    color: var(--color-on-principal) !important;
+}
+.pdf-canvas-wrapper {
+    margin-top: 0 !important;
+    border-radius: 0 0 12px 12px !important;
+    background: var(--color-fondo-secundario) !important;
+    min-height: 540px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+}
+
+@media (max-width: 768px) {
+    .detalle-obra { padding: 20px 18px !important; }
+    .detalle-obra h2.obra-hero-title { font-size: 1.6rem !important; }
+    .pdf-canvas-wrapper { min-height: 360px; padding: 10px; }
+}
+
+
+/* ==========================================================================
+   FASE 5: LOGO EDITORIAL VECTORIAL, FICHA DESPLEGABLE (HOVER + CLIC),
+   SILENCIOS MULTICOMPÁS OSMD Y REPRODUCCIÓN COMPLETA DE LISTAS (🔀 / 🔁)
+   ========================================================================== */
+
+/* ------ 1. Logo Vectorial Grabado y Wordmark Editorial ------ */
+.brand-logo {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 11px !important;
+    text-decoration: none !important;
+    padding: 3px 4px 3px 0;
+    border-radius: 10px;
+    transition: opacity 0.18s ease;
+}
+.brand-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    color: var(--color-principal);
+    flex-shrink: 0;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(153, 114, 18, 0.18);
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease, box-shadow 0.2s ease;
+}
+[data-theme="dark"] .brand-mark {
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.38);
+}
+.brand-logo:hover .brand-mark {
+    transform: translateY(-1px);
+    color: var(--color-acento);
+    box-shadow: 0 4px 12px rgba(153, 114, 18, 0.28);
+}
+.brand-mark-svg {
+    display: block;
+    width: 36px;
+    height: 36px;
+}
+.brand-wordmark {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    line-height: 1.08;
+    gap: 2px;
+}
+.brand-title {
+    font-family: 'Lora', Georgia, serif;
+    font-weight: 700;
+    font-size: 1.24rem;
+    letter-spacing: -0.015em;
+    color: var(--color-texto);
+}
+.brand-subtitle {
+    font-family: 'Inter', sans-serif;
+    font-weight: 600;
+    font-size: 0.64rem;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    color: var(--color-texto-secundario);
+}
+
+/* ------ 2. Metadata Esencial + Ficha Técnica Desplegable (Hover o Clic) ------ */
+.obra-credits-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0 0 6px 0;
+}
+.obra-credits-row .obra-credits-line {
+    margin: 0 !important;
+}
+.obra-meta-popover-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+.obra-meta-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--color-borde);
+    background: var(--color-fondo-secundario);
+    color: var(--color-texto-secundario);
+    font-family: 'Inter', sans-serif;
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+}
+.obra-meta-trigger:hover,
+.obra-meta-popover-wrap:hover .obra-meta-trigger,
+.obra-meta-popover-wrap.is-pinned .obra-meta-trigger {
+    border-color: var(--color-principal);
+    color: var(--color-tag-texto);
+    background: var(--color-tag-bg);
+}
+.obra-meta-popover-card {
+    position: absolute;
+    top: calc(100% + 9px);
+    left: 0;
+    z-index: 4200;
+    width: min(370px, 86vw);
+    padding: 14px 16px;
+    background: var(--color-blanco);
+    color: var(--color-texto);
+    border: 1px solid var(--color-borde);
+    border-radius: 13px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(4px);
+    transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s ease;
+}
+[data-theme="dark"] .obra-meta-popover-card {
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+}
+/* Puente invisible superior para que el cursor pueda entrar a la tarjeta sin cerrarla */
+.obra-meta-popover-card::before {
+    content: "";
+    position: absolute;
+    top: -11px;
+    left: 0;
+    right: 0;
+    height: 12px;
+}
+@media (hover: hover) {
+    .obra-meta-popover-wrap:hover .obra-meta-popover-card {
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+        transform: translateY(0);
+    }
+}
+.obra-meta-popover-wrap:focus-within .obra-meta-popover-card,
+.obra-meta-popover-wrap.is-pinned .obra-meta-popover-card {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateY(0);
+}
+.obra-ficha-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 8px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid var(--color-borde);
+}
+.obra-ficha-kicker {
+    font-size: 0.71rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--color-tag-texto);
+}
+.obra-ficha-close {
+    background: transparent;
+    border: none;
+    color: var(--color-texto-secundario);
+    font-size: 0.88rem;
+    line-height: 1;
+    padding: 2px 5px;
+    border-radius: 5px;
+    cursor: pointer;
+}
+.obra-ficha-close:hover {
+    color: var(--color-texto);
+    background: var(--color-fondo-secundario);
+}
+.obra-ficha-grid {
+    display: grid;
+    grid-template-columns: 92px minmax(0, 1fr);
+    gap: 5px 10px;
+    margin: 0;
+    font-size: 0.82rem;
+    line-height: 1.4;
+}
+.obra-ficha-grid dt {
+    font-weight: 600;
+    color: var(--color-texto-secundario);
+    margin: 0;
+}
+.obra-ficha-grid dd {
+    margin: 0;
+    color: var(--color-texto);
+    font-weight: 500;
+    word-break: break-word;
+}
+.obra-ficha-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 11px;
+    padding-top: 10px;
+    border-top: 1px solid var(--color-borde);
+}
+.obra-ficha-tag {
+    font-size: 0.73rem;
+    font-weight: 600;
+    text-decoration: none;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--color-tag-bg);
+    color: var(--color-tag-texto);
+    border: 1px solid rgba(153, 114, 18, 0.22);
+    transition: background 0.15s ease, color 0.15s ease;
+}
+.obra-ficha-tag:hover {
+    background: var(--color-principal);
+    color: var(--color-on-principal) !important;
+}
+
+/* ------ 3. Botón de Silencios Multicompás en OSMD ------ */
+#score-wrapper .osmd-controls button#toggle-multirest-btn.active {
+    background: var(--color-principal) !important;
+    color: var(--color-on-principal) !important;
+    border-color: var(--color-principal) !important;
+}
+#score-wrapper .osmd-controls button#toggle-multirest-btn:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+}
+
+/* ------ 4. Reproducción Completa de Listas (/listas, /tag/...) y Controles 🔀 / 🔁 ------ */
+.listas-page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 18px;
+    flex-wrap: wrap;
+    margin-bottom: 22px;
+}
+.listas-page-header-text {
+    flex: 1 1 360px;
+}
+.listas-page-header-text h2 {
+    margin-bottom: 6px;
+}
+.listas-page-header-text .listas-subtitle {
+    margin-bottom: 0;
+}
+.listas-global-actions,
+.vista-tag-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.vista-tag-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 18px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+}
+.vista-tag-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin: 4px 0 8px 0;
+    font-size: 0.86rem;
+    font-weight: 500;
+    color: var(--color-texto-secundario);
+}
+
+.btn-playlist-hero {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 16px;
+    border-radius: 999px;
+    border: 1px solid var(--color-principal);
+    background: var(--color-principal);
+    color: var(--color-on-principal) !important;
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+    white-space: nowrap;
+}
+.btn-playlist-hero:hover {
+    background: var(--color-acento);
+    border-color: var(--color-acento);
+    transform: translateY(-1px);
+}
+.btn-playlist-hero.btn-playlist-secondary {
+    background: var(--color-blanco);
+    color: var(--color-texto) !important;
+    border-color: var(--color-borde);
+}
+.btn-playlist-hero.btn-playlist-secondary:hover {
+    border-color: var(--color-principal);
+    color: var(--color-tag-texto) !important;
+    background: var(--color-tag-bg);
+}
+.btn-playlist-hero.btn-playlist-ghost {
+    background: transparent;
+    color: var(--color-texto-secundario) !important;
+    border-color: var(--color-borde);
+    font-weight: 600;
+}
+.btn-playlist-hero.btn-playlist-ghost:hover {
+    border-color: var(--color-principal);
+    color: var(--color-texto) !important;
+}
+
+.seccion-lista-header {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+.seccion-lista-title-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.seccion-play-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.btn-seccion-play {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--color-principal);
+    background: var(--color-principal);
+    color: var(--color-on-principal) !important;
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.15s ease;
+}
+.btn-seccion-play:hover {
+    background: var(--color-acento);
+    border-color: var(--color-acento);
+    transform: translateY(-1px);
+}
+.btn-seccion-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--color-borde);
+    background: var(--color-fondo-secundario);
+    color: var(--color-texto-secundario);
+    font-family: inherit;
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+.btn-seccion-icon:hover {
+    border-color: var(--color-principal);
+    color: var(--color-tag-texto);
+    background: var(--color-tag-bg);
+}
+
+/* Chips combinados [▶ | Etiqueta N] en /listas */
+.tag-pill-combo {
+    display: inline-flex;
+    align-items: stretch;
+    border-radius: 999px;
+    border: 1px solid var(--color-borde);
+    background: var(--color-tag-bg);
+    overflow: hidden;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.tag-pill-combo:hover {
+    border-color: var(--color-principal);
+    box-shadow: 0 2px 7px rgba(153, 114, 18, 0.12);
+}
+.tag-pill-combo .tag-inline-play {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 8px 0 10px;
+    border: none;
+    border-right: 1px solid var(--color-borde);
+    background: transparent;
+    color: var(--color-tag-texto);
+    font-size: 0.66rem;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+.tag-pill-combo .tag-inline-play:hover {
+    background: var(--color-principal);
+    color: var(--color-on-principal) !important;
+}
+.tag-pill-combo > a.tag-link {
+    border: none !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+    padding-left: 9px !important;
+}
+.tag-pill-combo > a.tag-link:hover {
+    background: var(--color-principal) !important;
+    color: var(--color-on-principal) !important;
+    transform: none !important;
+}
+
+/* Subtítulo de lista activa y botones 🔀 / 🔁 en Reproductor Flotante */
+.fp-song-info {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1px;
+    min-width: 0;
+}
+.fp-playlist-ctx {
+    font-size: 0.71rem;
+    font-weight: 600;
+    color: var(--color-texto-secundario);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.fp-mode-btn {
+    position: relative;
+    color: var(--color-texto-secundario) !important;
+    opacity: 0.78;
+    padding: 5px !important;
+    border-radius: 8px;
+    transition: color 0.15s ease, opacity 0.15s ease, background 0.15s ease;
+}
+.fp-mode-btn:hover {
+    opacity: 1;
+    color: var(--color-texto) !important;
+}
+.fp-mode-btn.is-active {
+    opacity: 1;
+    color: var(--color-principal) !important;
+    background: rgba(153, 114, 18, 0.13);
+}
+[data-theme="dark"] .fp-mode-btn.is-active {
+    background: rgba(223, 184, 74, 0.16);
+}
+.fp-mode-btn.is-active::after {
+    content: "";
+    position: absolute;
+    bottom: 1px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--color-principal);
+}
+.fp-repeat-one-badge {
+    position: absolute;
+    top: 1px;
+    right: 1px;
+    min-width: 12px;
+    height: 12px;
+    padding: 0 2px;
+    border-radius: 999px;
+    background: var(--color-principal);
+    color: var(--color-on-principal);
+    font-size: 0.58rem;
+    font-weight: 800;
+    line-height: 12px;
+    text-align: center;
+}
+
+.fp-queue-header-titles {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+.fp-queue-context {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--color-tag-texto);
+}
+.fp-queue-mini-btn {
+    background: var(--color-fondo-secundario);
+    border: 1px solid var(--color-borde);
+    border-radius: 7px;
+    padding: 3px 7px;
+    font-size: 0.78rem;
+    cursor: pointer;
+    opacity: 0.78;
+    transition: all 0.15s ease;
+}
+.fp-queue-mini-btn:hover,
+.fp-queue-mini-btn.is-active {
+    opacity: 1;
+    border-color: var(--color-principal);
+    background: var(--color-tag-bg);
+}
+.fp-queue-item-dur {
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--color-texto-secundario);
+    font-variant-numeric: tabular-nums;
+    margin: 0 8px;
+    flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+    .brand-subtitle {
+        font-size: 0.58rem;
+        letter-spacing: 0.12em;
+    }
+    .brand-title {
+        font-size: 1.12rem;
+    }
+    .brand-mark,
+    .brand-mark-svg {
+        width: 32px;
+        height: 32px;
+    }
+    .obra-meta-popover-card {
+        position: fixed;
+        left: 14px;
+        right: 14px;
+        top: 84px;
+        width: auto;
+    }
+}
+
+/* ================================================================
+   REFINAMIENTO UI/UX: cola de reproducción y botones de lista
+   ================================================================ */
+.ico { flex-shrink: 0; display: inline-block; vertical-align: -2px; }
+
+/* Botones de acción rápida: Reproducir (primario) / Aleatorio / + Cola */
+.playlist-quick-actions {
+    gap: 8px;
+    padding: 3px;
+    background: var(--color-fondo-secundario);
+    border: 1px solid var(--color-borde);
+    border-radius: 999px;
+}
+.playlist-quick-actions .btn-playlist-action {
+    background: transparent;
+    border-color: transparent;
+    color: var(--color-texto-secundario);
+    padding: 6px 14px;
+}
+.playlist-quick-actions .btn-playlist-action.btn-play-all {
+    background: var(--color-principal);
+    color: var(--color-on-principal, #fff);
+}
+.playlist-quick-actions .btn-playlist-action:hover {
+    background: var(--color-tag-bg);
+    color: var(--color-principal);
+    border-color: transparent;
+    transform: none;
+}
+.playlist-quick-actions .btn-playlist-action.btn-play-all:hover {
+    background: var(--color-principal);
+    color: var(--color-on-principal, #fff);
+    filter: brightness(1.1);
+}
+.btn-playlist-hero { display: inline-flex; align-items: center; gap: 7px; }
+
+/* Botón de cola en el reproductor */
+.fp-queue-btn.active { color: var(--color-principal) !important; background: var(--color-tag-bg); }
+.fp-queue-badge {
+    top: -4px; right: -6px;
+    min-width: 16px; height: 16px; padding: 0 4px;
+    line-height: 16px; text-align: center;
+    color: var(--color-on-principal, #fff);
+    box-shadow: 0 0 0 2px var(--color-fondo, #1f1d1b);
+    pointer-events: none;
+}
+
+/* Panel de cola */
+.fp-queue-header { padding: 20px 20px 16px; gap: 12px; }
+.fp-queue-header-titles { min-width: 0; }
+.fp-queue-header-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.fp-queue-mini-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 32px; height: 32px; padding: 0;
+    color: var(--color-texto-secundario); opacity: 1;
+}
+.fp-queue-mini-btn:hover, .fp-queue-mini-btn.is-active { color: var(--color-principal); }
+.fp-clear-queue-btn, #fp-clear-queue-btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    height: 32px; padding: 0 11px;
+    border: 1px solid transparent; border-radius: 8px;
+    color: var(--color-texto-secundario);
+    transition: all 0.15s ease;
+}
+.fp-clear-queue-btn:hover, #fp-clear-queue-btn:hover {
+    color: #e5584a; background: rgba(229, 88, 74, 0.12); border-color: rgba(229, 88, 74, 0.35);
+}
+.fp-queue-close-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 32px; height: 32px; padding: 0;
+    background: none; border: none; border-radius: 8px; cursor: pointer;
+    color: var(--color-texto-secundario);
+    transition: all 0.15s ease;
+}
+.fp-queue-close-btn:hover { background: var(--color-fondo-secundario); color: var(--color-texto); }
+
+.fp-queue-items { padding: 8px; counter-reset: qitem; scrollbar-width: thin; }
+.fp-queue-item {
+    counter-increment: qitem;
+    gap: 6px; padding: 9px 8px 9px 6px;
+    border: none; border-radius: 10px; margin-bottom: 2px;
+    position: relative;
+    transition: background 0.15s ease;
+}
+.fp-queue-item:hover { background: var(--color-fondo-secundario); }
+.fp-queue-item::before {
+    content: counter(qitem);
+    order: 1;
+    width: 22px; flex-shrink: 0; text-align: center;
+    font-size: 0.72rem; font-weight: 600;
+    color: var(--color-texto-secundario); opacity: 0.7;
+    font-variant-numeric: tabular-nums;
+}
+.fp-queue-drag-handle {
+    order: 0; display: flex; align-items: center;
+    cursor: grab; margin: 0 !important; opacity: 0.25;
+    color: var(--color-texto-secundario);
+    transition: opacity 0.15s ease;
+}
+.fp-queue-item:hover .fp-queue-drag-handle { opacity: 0.8; }
+.fp-queue-drag-handle:active { cursor: grabbing; }
+.fp-queue-item-title { order: 2; margin-right: 6px; font-weight: 500; }
+.fp-queue-item-dur { order: 3; margin: 0 4px; }
+.fp-queue-item-actions { order: 4; gap: 2px; }
+.fp-queue-item-actions button {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 28px; height: 28px; padding: 0; border-radius: 50%;
+    opacity: 0; transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+.fp-queue-item:hover .fp-queue-item-actions button,
+.fp-queue-item.active .fp-queue-item-actions button,
+.fp-queue-item-actions button:focus-visible { opacity: 1; }
+.fp-queue-item-remove:hover { color: #e5584a !important; background: rgba(229, 88, 74, 0.12) !important; }
+.fp-queue-item.active {
+    background: var(--color-tag-bg);
+    box-shadow: inset 3px 0 0 var(--color-principal);
+}
+.fp-queue-item.active::before {
+    content: "";
+    width: 22px; height: 14px; opacity: 1;
+    background: linear-gradient(var(--color-principal), var(--color-principal)) 3px 100% / 3px 100% no-repeat,
+                linear-gradient(var(--color-principal), var(--color-principal)) 9px 100% / 3px 60% no-repeat,
+                linear-gradient(var(--color-principal), var(--color-principal)) 15px 100% / 3px 85% no-repeat;
+    animation: fp-eq 1s ease-in-out infinite alternate;
+}
+@keyframes fp-eq { from { transform: scaleY(0.55); } to { transform: scaleY(1); } }
+.fp-queue-item.dragging { opacity: 0.45; }
+@media (hover: none) {
+    .fp-queue-item-actions button { opacity: 1; }
+}
+@media (max-width: 480px) {
+    .fp-queue-dropdown { width: 100vw; }
 }

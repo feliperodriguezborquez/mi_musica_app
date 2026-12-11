@@ -315,6 +315,10 @@ def extract_mscz_playback_data(mscz_path):
             for b in m.findall(".//Breath"):
                 pause_s = float(b.findtext("pause", "1.0") or "1.0")
                 sym = b.findtext("symbol", "caesura")
+                # Solo las cesuras reales (//) generan pausa global y corte de nota en todas las voces;
+                # las comas de respiracion (breathMarkComma) son locales a cada voz y ya existen como <breath-mark/>.
+                if "caesura" not in (sym or "").lower():
+                    continue
                 data["breaths"].append({
                     "m_num": m_num,
                     "symbol": sym,
@@ -474,10 +478,61 @@ def inspect_score_info(input_path):
     return info
 
 
+def _fuse_spanish_sinalefa_tokens(tokens):
+    """
+    Une una lista de sub-tokens en sinalefa (ej. ['ve', 'a', 'es'], ['de', 'a'], ['ca', 'ha'])
+    en una sola silaba fonetica espanola (diptongo/triptongo/elision) para que el G2P
+    de Cantamus nunca los separe en hiatos de multiples silabas.
+    """
+    if not tokens:
+        return ""
+    if len(tokens) == 1:
+        return tokens[0]
+
+    def merge_two(a, b):
+        if not a:
+            return b
+        if not b:
+            return a
+        # Quitar 'h' muda inicial del segundo token si va seguida de vocal (ej. 'ca ha' -> 'ca a', 'mi ho' -> 'mi o')
+        if len(b) >= 2 and b[0] == "h" and b[1] in "aeiouáéíóú":
+            b = b[1:]
+
+        # Quitar tildes en las vocales de contacto para evitar hiato acentual
+        v_map = str.maketrans("áéíóú", "aeiou")
+        last_a = a[-1].translate(v_map)
+        first_b = b[0].translate(v_map)
+
+        if last_a in "aeiouy" and first_b in "aeiouy":
+            a_prefix = a[:-1]
+            b_suffix = b[1:]
+            # 1. Vocales iguales (o i/y): fundir en una sola (ej. la+a -> la, de+el -> del, a+an -> an)
+            if last_a == first_b or {last_a, first_b} == {"i", "y"}:
+                return a_prefix + last_a + b_suffix
+            # 2. Dos vocales fuertes (a, e, o): cerrar la atona en semiconsonante (i/u) para formar diptongo
+            if last_a in "aeo" and first_b in "aeo":
+                if last_a == "e":
+                    return a_prefix + "i" + first_b + b_suffix
+                if last_a == "o":
+                    return a_prefix + "u" + first_b + b_suffix
+                if last_a == "a":
+                    closed_b = "i" if first_b == "e" else "u"
+                    return a_prefix + "a" + closed_b + b_suffix
+            # 3. Si una ya es cerrada (i, u, y), asegurar que el contacto sea sin tilde (diptongo)
+            return a_prefix + last_a + first_b + b_suffix
+
+        return a + b
+
+    res = tokens[0]
+    for nxt in tokens[1:]:
+        res = merge_two(res, nxt)
+    return res
+
+
 def sanitize_lyric_text(text):
     """
     Aplica las reglas foneticas estrictas de Cantamus:
-    - Fusion de sinalefas (elimina espacios y NBSP intra-nota: 'te i' -> 'tei', 'to Es' -> 'toes')
+    - Fusion fonetica de sinalefas (convierte hiatos inter-palabra en diptongos/elisiones de 1 silaba)
     - Conversion a minusculas para evitar divisiones de tokens por CamelCase en el sintetizador G2P
     - Limpieza de numeros/letras de estrofa o coro al inicio: '1.', '2.', 'C.', 'A.'
     - Purga de signos de puntuacion y exclamacion
@@ -490,8 +545,9 @@ def sanitize_lyric_text(text):
     # Reemplazar espacios invisibles / de no ruptura (NBSP \u00A0 a \u200B) por espacio normal
     clean = re.sub(r"[\u00A0\u2000-\u200B]", " ", text)
 
-    # Remover prefijos de estrofa / coro al inicio (ej: '1.', '2.', '10.', 'C.', 'A.', 'V.')
-    clean = re.sub(r"^\s*(?:[0-9]+|[A-Za-z])\.\s*", "", clean).strip()
+    # Remover prefijos de estrofa / coro al inicio (ej: '1.', '2.', '10.', 'C. El', 'C. ...un')
+    # Una letra seguida de punto solo es prefijo si precede a otra palabra cantable (no borrar 'e.' o 'e...')
+    clean = re.sub(r"^\s*(?:[0-9]+\.\s*|[A-Za-z]\.\s+(?=[.\s]*[A-Za-zÁÉÍÓÚáéíóúÜüÑñ¡¿]))", "", clean).strip()
 
     # Remover signos de puntuacion y no cantables
     clean = re.sub(r'[¡!¿?.,:;\-_"\'/\\()[\]{}~*^]', "", clean).strip()
@@ -504,12 +560,15 @@ def sanitize_lyric_text(text):
     if clean.lower() in ["mmm", "mm", "hm", "hmmm", "m"]:
         return "u"
 
-    # Fusion estricta de sinalefas (remover todo espacio interno)
-    clean = re.sub(r"\s+", "", clean)
-
-    # Normalizacion a minusculas: evita que palabras fusionadas en sinalefa (ej. 'toEs')
-    # se interpreten como dos palabras independientes por la mayuscula (CamelCase)
+    # Normalizacion a minusculas antes de fusionar sinalefas
     clean = clean.lower()
+
+    # Fusion fonetica de sinalefas (convierte choques de vocales fuertes en diptongos de 1 sola silaba)
+    tokens = clean.split()
+    if len(tokens) > 1:
+        clean = _fuse_spanish_sinalefa_tokens(tokens)
+    else:
+        clean = tokens[0] if tokens else ""
 
     return clean
 
@@ -1289,6 +1348,32 @@ def process_cantamus(
             else:
                 tn = ET.SubElement(lyric, "text")
                 tn.text = clean
+
+    # 4b. Normalizar cadenas <syllabic> (cerrar 'begin'/'middle' abiertos por sinalefas y corregir 'end' huerfanos)
+    for part in root.findall("part"):
+        part_lyrics = part.findall(".//lyric")
+        for i, lyr in enumerate(part_lyrics):
+            syl_el = lyr.find("syllabic")
+            if syl_el is None:
+                syl_el = ET.Element("syllabic")
+                syl_el.text = "single"
+                lyr.insert(0, syl_el)
+            syl = (syl_el.text or "single").strip()
+            next_syl = (part_lyrics[i + 1].findtext("syllabic") or "single").strip() if i + 1 < len(part_lyrics) else "none"
+            if syl in ("begin", "middle") and next_syl in ("begin", "single", "none"):
+                syl_el.text = "single" if syl == "begin" else "end"
+
+        in_word = False
+        for i, lyr in enumerate(part_lyrics):
+            syl_el = lyr.find("syllabic")
+            syl = (syl_el.text or "single").strip()
+            next_syl = (part_lyrics[i + 1].findtext("syllabic") or "single").strip() if i + 1 < len(part_lyrics) else "none"
+            if not in_word:
+                if syl == "end":
+                    syl_el.text = "single"
+                elif syl == "middle":
+                    syl_el.text = "begin" if next_syl in ("middle", "end") else "single"
+            in_word = syl_el.text in ("begin", "middle")
 
     # -------------------------------------------------------------
     # 5. Purga de Metadatos y Elementos Graficos Incompatibles

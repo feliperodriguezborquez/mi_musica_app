@@ -8,7 +8,7 @@ from pathlib import Path
 # Collect score files
 search_dirs = [
     Path.home() / "Downloads",
-    Path(r"c:\Users\felip\OneDrive - uc.cl\Yo\IA\GitHub\mi_musica_app\static\media")
+    Path(__file__).resolve().parent.parent / "static" / "media",
 ]
 
 score_files = []

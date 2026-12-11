@@ -1,627 +1,1494 @@
 {% extends "base.html" %}
+{% block title %}{{ obra.titulo }} — {{ obra.musica or 'Mis Canciones' }}{% endblock %}
+{% block meta_description %}{{ obra.descripcion or ('Obra musical: ' ~ obra.titulo) }}{% endblock %}
+{% block og_type %}music.song{% endblock %}
+{% block og_image %}{{ url_for('og_cancion_png', slug=obra.slug, _external=True) }}{% endblock %}
 
 {% block content %}
-    <!-- Botón para abrir el menú lateral -->
-    <button id="open-playlist-btn" class="playlist-toggle-btn">☰</button>
-
-    <!-- Menú lateral de la playlist -->
-    <div id="playlist-sidebar" class="sidebar">
-        <a href="javascript:void(0)" id="close-playlist-btn" class="close-btn">×</a>
+    <!-- Fondo y Menú lateral deslizable de la lista actual -->
+    <div id="playlist-backdrop" class="sidebar-backdrop hidden"></div>
+    <aside id="playlist-sidebar" class="sidebar" aria-label="Lista de reproducción actual">
         <div class="sidebar-header">
-            <a href="{{ playlist_url }}" class="sidebar-title-link"><h4>{{ playlist_title.split(':')[-1] | trim }}</h4></a>
+            <a href="{{ playlist_url }}" class="sidebar-title-link">
+                <span class="sidebar-kicker">Lista actual</span>
+                <h4>{{ playlist_title }}</h4>
+            </a>
+            <button type="button" id="close-playlist-btn" class="sidebar-close-btn" aria-label="Cerrar lista">✕</button>
         </div>
         <div id="sidebar-song-list-content" class="sidebar-song-list">
-            {# El contenido de la lista se cargará aquí dinámicamente #}
             {% for song in playlist %}
-                <a href="{{ url_for('ver_composicion', comp_id=song.id, context=request.args.get('context'), tag_name=request.args.get('tag_name'), search=request.args.get('search'), sort_by=request.args.get('sort_by')) }}" 
+                <a href="{{ url_for('ver_obra', slug=song.slug, **url_params) }}"
                    class="sidebar-song-item {% if song.id == obra.id %}active{% endif %}">
-                    <span class="song-number">{{ loop.index }}.</span>
-                    <span class="song-title">{{ song.titulo }}</span>
+                    <span class="sidebar-song-num">{{ loop.index }}.</span>
+                    <span class="sidebar-song-title">{{ song.titulo }}</span>
                 </a>
             {% endfor %}
         </div>
-    </div>
+    </aside>
 
-    <div class="detalle-obra">
+    {# Datos JSON de la lista actual para alimentar la cola cuando se reproduce desde la ficha #}
+    <script type="application/json" id="playlist-queue-json">[
+        {%- set ns_q = namespace(first=true) -%}
+        {%- for song in playlist if song.audio -%}
+            {%- if not ns_q.first %},{% endif -%}
+            {"id": {{ song.id }}, "slug": {{ song.slug | tojson }}, "title": {{ song.titulo | tojson }}, "audioUrl": {{ url_for('static', filename=song.audio) | tojson }}}
+            {%- set ns_q.first = false -%}
+        {%- endfor -%}
+    ]</script>
+
+    {% if FEATURES.get('modo_cancionero', True) %}
+    <!-- Barra superior exclusiva del Modo Atril / Cancionero -->
+    <div id="atril-toolbar" class="atril-toolbar hidden" role="region" aria-label="Controles de Modo Atril">
+        <div class="atril-toolbar-left">
+            <strong>📖 {{ obra.titulo }}</strong>
+            <span id="atril-wakelock-badge" class="atril-badge hidden" title="La pantalla permanecerá encendida">☀ Pantalla activa</span>
+        </div>
+        <div class="atril-toolbar-actions">
+            {% if obra.letras and obra.letras.lineas %}
+            <button type="button" id="atril-font-down" class="atril-ctrl-btn" title="Reducir tamaño de letra">A−</button>
+            <button type="button" id="atril-font-up" class="atril-ctrl-btn" title="Aumentar tamaño de letra">A+</button>
+            {% endif %}
+            <button type="button" id="atril-autoscroll-btn" class="atril-ctrl-btn" title="Desplazamiento lento automático">⇣ Auto-scroll</button>
+            <button type="button" id="atril-exit-btn" class="atril-ctrl-btn atril-exit-btn">✕ Salir de Atril</button>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="detalle-obra" id="detalle-obra-root">
+        <!-- Barra superior de navegación contextual + Compartir + Modo Atril -->
         <div class="detalle-header">
-            {% if prev_song_url %}
-                <a href="{{ prev_song_url }}" class="btn-nav">← Anterior</a>
-            {% else %}
-                <span class="btn-nav-disabled">← Anterior</span>
-            {% endif %}
-            {% if next_song_url %}
-                <a href="{{ next_song_url }}" class="btn-nav">Siguiente →</a>
-            {% else %}
-                <span class="btn-nav-disabled">Siguiente →</span>
-            {% endif %}
+            <div class="detalle-header-left">
+                <a href="{{ playlist_url }}" class="btn-volver-lista" title="Volver a {{ playlist_title }}">
+                    ← {{ playlist_title }}
+                </a>
+                <button type="button" id="open-playlist-btn" class="btn-sidebar-trigger" title="Abrir índice de esta lista">
+                    ☰ Lista{% if current_position %} ({{ current_position }}/{{ playlist_total }}){% endif %}
+                </button>
+            </div>
+            <div class="detalle-header-right">
+                {% if FEATURES.get('modo_cancionero', True) and (obra.letras or obra.letras_acordes or obra.partitura) %}
+                <button type="button" id="enter-atril-btn" class="btn-volver-lista" title="Vista limpia para cantar o tocar sin que se apague la pantalla">
+                    📖 Modo Atril
+                </button>
+                {% endif %}
+
+                <button type="button"
+                        class="btn-volver-lista js-share-trigger"
+                        data-share-title="{{ obra.titulo }} — {{ obra.musica or 'Felipe Rodríguez' }}"
+                        data-share-text="Escucha «{{ obra.titulo }}» en el catálogo musical:"
+                        data-share-url="{{ url_for('ver_obra', slug=obra.slug, _external=True) }}"
+                        title="Compartir enlace de esta obra por WhatsApp">
+                    📤 Compartir
+                </button>
+
+                {% if prev_song_url %}
+                    <a href="{{ prev_song_url }}" class="btn-nav">← Anterior</a>
+                {% else %}
+                    <span class="btn-nav-disabled">← Anterior</span>
+                {% endif %}
+                {% if next_song_url %}
+                    <a href="{{ next_song_url }}" class="btn-nav">Siguiente →</a>
+                {% else %}
+                    <span class="btn-nav-disabled">Siguiente →</span>
+                {% endif %}
+            </div>
         </div>
 
         {% if session.logged_in %}
-            <a href="{{ url_for('edit_cancion', comp_id=obra.id) }}" class="btn-editar" title="Editar Canción">✏️</a>
+            <a href="{{ url_for('edit_cancion', comp_id=obra.id) }}" class="btn-editar" title="Editar obra">✏️</a>
         {% endif %}
 
-        <div class="title-container">
-            <h2>
-                {{ obra.titulo }}
-                {% if obra.audio %}
-                <button class="detail-play-btn list-play-btn" data-id="{{ obra.id }}" data-title="{{ obra.titulo }}" data-audio="{{ url_for('static', filename=obra.audio) }}" title="Reproducir / Pausar">▶</button>
-                {% endif %}
-            </h2>
-            {% if obra.descripcion %}
-                <p class="song-subtitle">{{ obra.descripcion }}</p>
-            {% endif %}
-        </div>
-        
+        <!-- Hero Editorial Unificado (Sin sobrecarga de cajas ni botones duplicados) -->
+        <header class="obra-hero">
+            <div class="obra-hero-main">
+                <h2 class="obra-hero-title">{{ obra.titulo }}</h2>
 
-
-
-        <div class="compact-metadata-box">
-            <div class="compact-metadata-col">
-                <p><span class="metadata-label">Composición:</span> <span class="metadata-value">{{ obra.musica }}</span></p>
-                {% if obra.arreglo %}
-                    <p><span class="metadata-label">Arreglo:</span> <span class="metadata-value">{{ obra.arreglo }}</span></p>
-                {% elif 'Arreglo' in obra.categorias %}
-                    <p><span class="metadata-label">Arreglo:</span> <span class="metadata-value">{{ obra.musica }}</span></p>
+                {% set primary_meta = [] %}
+                {% if 'Arreglo' in obra.categorias and obra.arreglo and obra.musica and obra.arreglo != obra.musica %}
+                    {% set _ = primary_meta.append(obra.musica) %}
+                    {% set _ = primary_meta.append('Arr. ' ~ obra.arreglo) %}
+                {% elif obra.musica %}
+                    {% set _ = primary_meta.append(obra.musica) %}
+                {% elif obra.arreglo %}
+                    {% set _ = primary_meta.append('Arr. ' ~ obra.arreglo) %}
                 {% endif %}
-                {% if obra.adaptacion %}
-                    <p><span class="metadata-label">Adaptación:</span> <span class="metadata-value">{{ obra.adaptacion }}</span></p>
+                {% if obra.letra and obra.letra != obra.musica and (obra.letra | length) <= 30 %}
+                    {% set _ = primary_meta.append(obra.letra) %}
                 {% endif %}
-                <p><span class="metadata-label">Texto:</span> <span class="metadata-value">{{ obra.letra }}</span></p>
-                {% if obra.interprete %}
-                    <p><span class="metadata-label">Intérprete:</span> <span class="metadata-value">{{ obra.interprete }}</span></p>
+                {% if obra.anio %}
+                    {% set _ = primary_meta.append(obra.anio | string) %}
+                {% endif %}
+
+                {% set fecha_completa = (('%02d/%02d/%04d' | format(obra.dia, obra.mes, obra.anio)) if (obra.dia and obra.mes and obra.anio) else (('%02d/%04d' | format(obra.mes, obra.anio)) if (obra.mes and obra.anio) else ((obra.anio | string) if obra.anio else ''))) %}
+
+                <div class="obra-credits-row">
+                    {% if primary_meta %}
+                        <p class="obra-credits-line">{{ primary_meta | join('  ·  ') }}</p>
+                    {% endif %}
+
+                    <div class="obra-meta-popover-wrap" id="obra-meta-popover-wrap">
+                        <button type="button"
+                                class="obra-meta-trigger"
+                                id="obra-meta-trigger"
+                                aria-expanded="false"
+                                aria-controls="obra-meta-popover"
+                                title="Ver ficha técnica completa (pasa el cursor o haz clic)">
+                            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="12" r="9.5"></circle>
+                                <line x1="12" y1="16" x2="12" y2="11.5"></line>
+                                <circle cx="12" cy="8.2" r="0.8" fill="currentColor"></circle>
+                            </svg>
+                            <span>Ficha</span>
+                        </button>
+
+                        <div class="obra-meta-popover-card" id="obra-meta-popover" role="region" aria-label="Ficha técnica de la obra">
+                            <div class="obra-ficha-header">
+                                <span class="obra-ficha-kicker">Ficha técnica</span>
+                                <button type="button" class="obra-ficha-close" id="obra-ficha-close" aria-label="Cerrar ficha">✕</button>
+                            </div>
+                            <dl class="obra-ficha-grid">
+                                {% if obra.categorias %}
+                                    <dt>Tipo</dt>
+                                    <dd>{{ obra.categorias | join(', ') }}</dd>
+                                {% endif %}
+                                {% if obra.musica %}
+                                    <dt>Música</dt>
+                                    <dd>{{ obra.musica }}</dd>
+                                {% endif %}
+                                {% if obra.arreglo %}
+                                    <dt>Arreglo</dt>
+                                    <dd>{{ obra.arreglo }}</dd>
+                                {% endif %}
+                                {% if obra.adaptacion %}
+                                    <dt>Adaptación</dt>
+                                    <dd>{{ obra.adaptacion }}</dd>
+                                {% endif %}
+                                {% if obra.letra %}
+                                    <dt>Texto</dt>
+                                    <dd>{{ obra.letra }}</dd>
+                                {% endif %}
+                                {% if obra.interprete %}
+                                    <dt>Intérprete</dt>
+                                    <dd>{{ obra.interprete }}</dd>
+                                {% endif %}
+                                {% if obra.idioma %}
+                                    <dt>Idioma</dt>
+                                    <dd>{{ obra.idioma }}</dd>
+                                {% endif %}
+                                {% if fecha_completa %}
+                                    <dt>Fecha</dt>
+                                    <dd>{{ fecha_completa }}</dd>
+                                {% endif %}
+                                {% if obra.duracion %}
+                                    <dt>Duración</dt>
+                                    <dd>{{ obra.duracion }}</dd>
+                                {% endif %}
+                                {% if obra.ensambles %}
+                                    <dt>Versiones</dt>
+                                    <dd>{{ obra.ensambles | map(attribute='nombre') | join(' · ') }}</dd>
+                                {% endif %}
+                            </dl>
+                            {% if processed_tags %}
+                                <div class="obra-ficha-tags">
+                                    {% for item in processed_tags %}
+                                        <a href="{{ url_for('ver_tag', tag_name=item.tag_name) }}" class="obra-ficha-tag">{{ item.label }}</a>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                {% if obra.descripcion %}
+                    <p class="song-subtitle">{{ obra.descripcion }}</p>
                 {% endif %}
             </div>
-            <div class="compact-metadata-col">
-                <p><span class="metadata-label">Idioma:</span> <span class="metadata-value">{{ obra.idioma }}</span></p>
-                {% if obra.dia and obra.mes %}
-                    <p><span class="metadata-label">Fecha:</span> <span class="metadata-value">{{ obra.dia }}/{{ obra.mes }}/{{ obra.anio }}</span></p>
+
+            {% if obra.audio %}
+            <div class="detail-waveform-card" id="detail-waveform-card"
+                 data-id="{{ obra.id }}"
+                 data-slug="{{ obra.slug }}"
+                 data-title="{{ obra.titulo }}"
+                 data-audio="{{ url_for('static', filename=obra.audio) }}">
+                <button type="button"
+                        class="detail-wf-play list-play-btn"
+                        data-id="{{ obra.id }}"
+                        data-slug="{{ obra.slug }}"
+                        data-title="{{ obra.titulo }}"
+                        data-audio="{{ url_for('static', filename=obra.audio) }}"
+                        {% if prev_song_url %}data-prev-url="{{ prev_song_url }}"{% endif %}
+                        {% if next_song_url %}data-next-url="{{ next_song_url }}"{% endif %}
+                        title="Reproducir / Pausar">▶</button>
+                {% if FEATURES.get('waveform_player', True) and obra.waveform %}
+                <div class="detail-wf-bars" id="detail-wf-bars" role="slider" aria-label="Saltar en el audio de {{ obra.titulo }}">
+                    {% for pk in obra.waveform %}
+                        <span class="detail-wf-bar" style="height: {{ (pk * 100) | round(0) | int }}%;"></span>
+                    {% endfor %}
+                </div>
                 {% else %}
-                    <p><span class="metadata-label">Año:</span> <span class="metadata-value">{{ obra.anio }}</span></p>
+                <div class="detail-wf-fallback-label">Escuchar grabación</div>
+                {% endif %}
+                <span class="detail-wf-time" id="detail-wf-time">{{ obra.duracion or '' }}</span>
+                <button type="button"
+                        class="btn-add-queue opt-add-queue"
+                        data-id="{{ obra.id }}"
+                        data-slug="{{ obra.slug }}"
+                        data-title="{{ obra.titulo }}"
+                        data-audio="{{ url_for('static', filename=obra.audio) }}"
+                        title="Añadir a la cola">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M14 10H3v2h11v-2zm0-4H3v2h11V6zm4 8v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zM3 16h7v-2H3v2z"/></svg>
+                </button>
+            </div>
+            {% endif %}
+        </header>
+
+        {% set use_tabs = FEATURES.get('detail_resource_tabs', True) %}
+        {% set has_tab_score = (obra.tipo == 'local' and obra.partitura) %}
+        {% set has_tab_pdf = (obra.letras_acordes is not none and obra.letras_acordes != '') %}
+        {% set has_tab_video = (obra.youtube_video_embed or obra.youtube_audio_embed) %}
+        {% set has_tab_lyrics = (FEATURES.get('inline_lyrics_detail', True) and obra.letras and obra.letras.lineas) %}
+        {% set has_tab_downloads = (descargas_grupos and descargas_grupos.has_any) %}
+        {% set tab_count = (1 if has_tab_score else 0) + (1 if has_tab_pdf else 0) + (1 if has_tab_video else 0) + (1 if has_tab_lyrics else 0) + (1 if has_tab_downloads else 0) %}
+        {# Pestaña inicial instantánea (sin bloquear con OSMD al abrir la página) #}
+        {% set default_tab = 'panel-pdf' if has_tab_pdf else ('panel-video' if has_tab_video else ('panel-score' if has_tab_score else ('panel-lyrics' if has_tab_lyrics else 'panel-downloads'))) %}
+        {% set tabs_active = (use_tabs and tab_count > 1) %}
+
+        {% if tabs_active %}
+        <div class="obra-tabs-bar" id="obra-tabs-bar" role="tablist" aria-label="Secciones de la obra">
+            <div class="obra-tabs-list">
+                {% if has_tab_pdf %}
+                    <button type="button" class="obra-tab-btn {% if default_tab == 'panel-pdf' %}active{% endif %}" data-target-panel="panel-pdf" role="tab" aria-selected="{{ 'true' if default_tab == 'panel-pdf' else 'false' }}">
+                        {% if obra.tipo_pdf == 'partitura' %}Partitura PDF{% else %}Letras y Acordes{% endif %}
+                    </button>
+                {% endif %}
+                {% if has_tab_score %}
+                    <button type="button" class="obra-tab-btn {% if default_tab == 'panel-score' %}active{% endif %}" data-target-panel="panel-score" role="tab" aria-selected="{{ 'true' if default_tab == 'panel-score' else 'false' }}">
+                        Partitura Interactiva
+                    </button>
+                {% endif %}
+                {% if has_tab_video %}
+                    <button type="button" class="obra-tab-btn {% if default_tab == 'panel-video' %}active{% endif %}" data-target-panel="panel-video" role="tab" aria-selected="{{ 'true' if default_tab == 'panel-video' else 'false' }}">
+                        Video
+                    </button>
+                {% endif %}
+                {% if has_tab_lyrics %}
+                    <button type="button" class="obra-tab-btn {% if default_tab == 'panel-lyrics' %}active{% endif %}" data-target-panel="panel-lyrics" role="tab" aria-selected="{{ 'true' if default_tab == 'panel-lyrics' else 'false' }}">
+                        Letra
+                    </button>
+                {% endif %}
+                {% if has_tab_downloads %}
+                    <button type="button" class="obra-tab-btn {% if default_tab == 'panel-downloads' %}active{% endif %}" data-target-panel="panel-downloads" role="tab" aria-selected="{{ 'true' if default_tab == 'panel-downloads' else 'false' }}">
+                        Descargas
+                    </button>
                 {% endif %}
             </div>
+            <button type="button" id="obra-tabs-show-all" class="obra-tab-expand-all" title="Alternar entre vista por pestañas y vista completa desplegada">
+                Ver todo
+            </button>
         </div>
+        {% endif %}
 
+        {% if has_tab_lyrics %}
+        <div id="panel-lyrics" class="obra-tab-panel {% if tabs_active and default_tab != 'panel-lyrics' %}tab-hidden{% endif %}">
+            <details class="inline-lyrics-card" id="inline-lyrics-card" {% if tabs_active %}open{% endif %}>
+                <summary class="inline-lyrics-summary">
+                    <span>📜 Letra del Canto</span>
+                    <span class="inline-lyrics-caret">▾</span>
+                </summary>
+                <div class="inline-lyrics-content" id="inline-lyrics-content">
+                    {% for ln in obra.letras.lineas %}
+                        <p>{{ ln.text }}</p>
+                    {% endfor %}
+                </div>
+            </details>
+        </div>
+        {% endif %}
 
-
-
-
-        <!-- Botones flotantes para scroll -->
+        <!-- Botones flotantes discretos para scroll rápido -->
         <div class="scroll-buttons-container">
-            <button id="scroll-to-top-btn" class="scroll-btn" title="Ir al inicio">▲</button>
-            <button id="scroll-to-bottom-btn" class="scroll-btn" title="Ir al final">▼</button>
+            <button type="button" id="scroll-to-top-btn" class="scroll-btn" title="Ir arriba" aria-label="Ir arriba">▲</button>
+            <button type="button" id="scroll-to-bottom-btn" class="scroll-btn" title="Ir abajo" aria-label="Ir abajo">▼</button>
         </div>
 
         <script>
-            // Lógica para el menú lateral de la playlist
-            document.getElementById('open-playlist-btn').addEventListener('click', function() {
-                document.getElementById('playlist-sidebar').style.width = '300px';
-                // Centrar la canción activa al abrir el sidebar
-                setTimeout(() => {
-                    const activeItem = document.querySelector('.sidebar-song-item.active');
-                    if (activeItem) activeItem.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                }, 150);
-            });
+            (function() {
+                const sidebar = document.getElementById('playlist-sidebar');
+                const backdrop = document.getElementById('playlist-backdrop');
+                const openBtn = document.getElementById('open-playlist-btn');
+                const closeBtn = document.getElementById('close-playlist-btn');
 
-            document.getElementById('close-playlist-btn').addEventListener('click', function() {
-                document.getElementById('playlist-sidebar').style.width = '0';
-            });
+                function toggleSidebar(open) {
+                    if (!sidebar || !backdrop) return;
+                    sidebar.classList.toggle('open', open);
+                    backdrop.classList.toggle('hidden', !open);
+                    if (open) {
+                        setTimeout(() => {
+                            const activeItem = sidebar.querySelector('.sidebar-song-item.active');
+                            if (activeItem) activeItem.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }, 120);
+                    }
+                }
 
-            // Lógica para los botones de scroll
-            document.getElementById('scroll-to-top-btn').addEventListener('click', function() {
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-            });
-            document.getElementById('scroll-to-bottom-btn').addEventListener('click', function() {
-                window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
-            });
+                if (openBtn) openBtn.addEventListener('click', () => toggleSidebar(true));
+                if (closeBtn) closeBtn.addEventListener('click', () => toggleSidebar(false));
+                if (backdrop) backdrop.addEventListener('click', () => toggleSidebar(false));
 
-            // Lógica para mover el botón de la playlist al hacer scroll
-            if (window.__playlistBtnScroll) document.removeEventListener('scroll', window.__playlistBtnScroll);
-            window.__playlistBtnScroll = function() {
-                const header = document.querySelector('header');
-                const playlistBtn = document.getElementById('open-playlist-btn');
-
-                if (!header || !playlistBtn) return;
-
-                const headerHeight = header.offsetHeight;
-                const scrollPosition = window.scrollY;
-
-                const startTop = 150; // Posición inicial en px
-                const endTop = 20;    // Posición final en px
-                const travelDistance = startTop - endTop;
-
-                // Calculamos el progreso del scroll dentro de la altura del header.
-                // 'progress' irá de 0 a 1 exactamente mientras el header desaparece de la vista.
-                // Usamos Math.min para que el valor no pase de 1 cuando ya hemos bajado más.
-                const progress = Math.min(1, scrollPosition / headerHeight);
-
-                // Calculamos la nueva posición 'top' de forma progresiva.
-                // Cuando progress es 0, newTop = 150.
-                // Cuando progress es 1, newTop = 20.
-                const newTop = startTop - (travelDistance * progress);
-
-                // Aplicamos el nuevo estilo.
-                playlistBtn.style.top = `${newTop}px`;
-            };
-            document.addEventListener('scroll', window.__playlistBtnScroll);
-
-            // --- Lógica para recargar la lista de canciones del menú lateral ---
-            // Esta función se llamará cuando se cambie el orden en la página de la lista.
-            // Por ahora, la dejamos preparada para futuras mejoras.
-            function reloadSidebarPlaylist(sortMethod) {
-                const url = new URL(window.location.href);
-                const context = url.searchParams.get('context');
-                const tagName = url.searchParams.get('tag_name');
-                const searchQuery = url.searchParams.get('search');
-
-                // Construimos la URL para obtener la lista de canciones actualizada
-                const fetchUrl = `{{ url_for('get_playlist_partial') }}?context=${context}&tag_name=${tagName}&search=${searchQuery}&sort_by=${sortMethod}`;
-
-                fetch(fetchUrl)
-                    .then(response => response.text())
-                    .then(html => {
-                        // Reemplazamos el contenido de la lista con la nueva lista ordenada
-                        document.getElementById('sidebar-song-list-content').innerHTML = html;
-                    })
-                    .catch(error => {
-                        console.error('Error al recargar la playlist del menú lateral:', error);
+                // ====== Ficha técnica desplegable (Hover en escritorio + Clic/Tap fijable) ======
+                const metaWrap = document.getElementById('obra-meta-popover-wrap');
+                const metaTrigger = document.getElementById('obra-meta-trigger');
+                const metaClose = document.getElementById('obra-ficha-close');
+                if (metaWrap && metaTrigger) {
+                    const setPinned = (pinned) => {
+                        metaWrap.classList.toggle('is-pinned', pinned);
+                        metaTrigger.setAttribute('aria-expanded', pinned ? 'true' : 'false');
+                    };
+                    metaTrigger.addEventListener('click', (ev) => {
+                        ev.stopPropagation();
+                        setPinned(!metaWrap.classList.contains('is-pinned'));
                     });
-            }
-            // Ejemplo de cómo se podría llamar (no se usa activamente ahora, pero está listo)
-            // document.getElementById('un-boton-de-ordenar').addEventListener('click', () => {
-            //     reloadSidebarPlaylist('alfabetico');
-            // });
+                    if (metaClose) {
+                        metaClose.addEventListener('click', (ev) => {
+                            ev.stopPropagation();
+                            setPinned(false);
+                        });
+                    }
+                    document.addEventListener('click', (ev) => {
+                        if (metaWrap.classList.contains('is-pinned') && !metaWrap.contains(ev.target)) {
+                            setPinned(false);
+                        }
+                    });
+                    document.addEventListener('keydown', (ev) => {
+                        if (ev.key === 'Escape' && metaWrap.classList.contains('is-pinned')) {
+                            setPinned(false);
+                            metaTrigger.focus();
+                        }
+                    });
+                }
+
+                // ====== Modo Atril / Cancionero (WakeLock + Zoom de letra + Auto-scroll) ======
+                const enterAtrilBtn = document.getElementById('enter-atril-btn');
+                const exitAtrilBtn = document.getElementById('atril-exit-btn');
+                const atrilToolbar = document.getElementById('atril-toolbar');
+                const wakeBadge = document.getElementById('atril-wakelock-badge');
+                const lyricsCard = document.getElementById('inline-lyrics-card');
+                const lyricsContent = document.getElementById('inline-lyrics-content');
+                const fontUpBtn = document.getElementById('atril-font-up');
+                const fontDownBtn = document.getElementById('atril-font-down');
+                const autoScrollBtn = document.getElementById('atril-autoscroll-btn');
+
+                let wakeLockSentinel = null;
+                let autoScrollTimer = null;
+                let lyricFontRem = 1.15;
+
+                async function requestScreenWakeLock() {
+                    if ('wakeLock' in navigator) {
+                        try {
+                            wakeLockSentinel = await navigator.wakeLock.request('screen');
+                            if (wakeBadge) wakeBadge.classList.remove('hidden');
+                        } catch (e) {}
+                    }
+                }
+
+                function releaseScreenWakeLock() {
+                    if (wakeLockSentinel) {
+                        try { wakeLockSentinel.release(); } catch (e) {}
+                        wakeLockSentinel = null;
+                    }
+                    if (wakeBadge) wakeBadge.classList.add('hidden');
+                }
+
+                function stopAutoScroll() {
+                    if (autoScrollTimer) {
+                        clearInterval(autoScrollTimer);
+                        autoScrollTimer = null;
+                    }
+                    if (autoScrollBtn) autoScrollBtn.classList.remove('active');
+                }
+
+                function setAtrilMode(active) {
+                    document.body.classList.toggle('modo-atril-active', active);
+                    if (atrilToolbar) atrilToolbar.classList.toggle('hidden', !active);
+                    if (active) {
+                        if (lyricsCard) lyricsCard.open = true;
+                        if (lyricsContent) lyricsContent.style.fontSize = `${lyricFontRem}rem`;
+                        requestScreenWakeLock();
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                    } else {
+                        stopAutoScroll();
+                        releaseScreenWakeLock();
+                        if (lyricsContent) lyricsContent.style.fontSize = '';
+                    }
+                }
+
+                if (enterAtrilBtn) enterAtrilBtn.addEventListener('click', () => setAtrilMode(true));
+                if (exitAtrilBtn) exitAtrilBtn.addEventListener('click', () => setAtrilMode(false));
+                if (fontUpBtn && lyricsContent) {
+                    fontUpBtn.addEventListener('click', () => {
+                        lyricFontRem = Math.min(2.0, +(lyricFontRem + 0.12).toFixed(2));
+                        lyricsContent.style.fontSize = `${lyricFontRem}rem`;
+                    });
+                }
+                if (fontDownBtn && lyricsContent) {
+                    fontDownBtn.addEventListener('click', () => {
+                        lyricFontRem = Math.max(0.85, +(lyricFontRem - 0.12).toFixed(2));
+                        lyricsContent.style.fontSize = `${lyricFontRem}rem`;
+                    });
+                }
+                if (autoScrollBtn) {
+                    autoScrollBtn.addEventListener('click', () => {
+                        if (autoScrollTimer) {
+                            stopAutoScroll();
+                        } else {
+                            autoScrollBtn.classList.add('active');
+                            autoScrollTimer = setInterval(() => {
+                                window.scrollBy({ top: 1, behavior: 'auto' });
+                            }, 48);
+                        }
+                    });
+                }
+
+                if (window.__sidebarEscHandler) document.removeEventListener('keydown', window.__sidebarEscHandler);
+                window.__sidebarEscHandler = function(ev) {
+                    if (ev.key === 'Escape') {
+                        if (sidebar && sidebar.classList.contains('open')) toggleSidebar(false);
+                        else if (document.body.classList.contains('modo-atril-active')) setAtrilMode(false);
+                    }
+                };
+                document.addEventListener('keydown', window.__sidebarEscHandler);
+
+                const topBtn = document.getElementById('scroll-to-top-btn');
+                const botBtn = document.getElementById('scroll-to-bottom-btn');
+                if (topBtn) topBtn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+                if (botBtn) botBtn.addEventListener('click', () => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }));
+
+                if (window.FP) {
+                    window.FP.updatePageContext(
+                        {{ obra.id }},
+                        {{ obra.titulo | tojson }},
+                        {{ prev_song_url | tojson if prev_song_url else 'null' }},
+                        {{ next_song_url | tojson if next_song_url else 'null' }},
+                        {{ obra.slug | tojson }}
+                    );
+                }
+            })();
         </script>
 
         {% if obra.tipo == 'local' %}
-            {% if obra.audio %}
-            <script>
-            (function(){
-                var globalAudio = document.getElementById('global-audio');
-                var prevUrl = {{ ('"' + prev_song_url + '"') | safe if prev_song_url else 'null' }};
-                var nextUrl = {{ ('"' + next_song_url + '"') | safe if next_song_url else 'null' }};
-                var title   = {{ ('"' + obra.titulo | replace('"', '\\"') + '"') | safe }};
-                var audioUrl = {{ ('"' + url_for('static', filename=obra.audio) + '"') | safe }};
-
-                if (window.FP && globalAudio) {
-                    window.FP.init(globalAudio, title, prevUrl, nextUrl, {{ obra.id }}, audioUrl);
-                    window.FP.syncAllPlayButtons();
-                }
-            })();
-            </script>
-            {% endif %}
-
-
-
             {% if obra.partitura %}
-                <!-- El título de la sección ahora está fuera y siempre visible -->
+            <div id="panel-score" class="obra-tab-panel {% if tabs_active and default_tab != 'panel-score' %}tab-hidden{% endif %}">
                 <div class="partitura-header">
-                    <h4>Partitura</h4>
+                    <h4>Partitura Interactiva</h4>
                 </div>
-                <!-- El botón ahora es un interruptor para mostrar/ocultar -->
-                <button id="toggle-score-btn" class="btn-load-score">Mostrar Partitura</button>
+                {% if not tabs_active %}
+                <button type="button" id="toggle-score-btn" class="btn-load-score">🎼 Mostrar Partitura Interactiva</button>
+                {% endif %}
 
-                <!-- Contenedor del contenido de la partitura (oculto por defecto) -->
-                <div id="score-content-container" class="hidden">
+                <div id="score-content-container" class="{% if not tabs_active %}hidden{% endif %}">
                     <div id="instrument-controls" class="instrument-controls-container"></div>
                     <div id="score-wrapper">
                         <div class="osmd-controls">
-                            <button id="zoom-out-btn" title="Alejar">-</button>
-                            <button id="zoom-display-btn" title="Restablecer Zoom">100%</button>
-                            <button id="zoom-in-btn" title="Acercar">+</button>
-                            <span class="osmd-control-separator"></span>
-                            <button id="toggle-view-btn" title="Cambiar Vista">Vertical</button>
-                            <span class="osmd-control-separator"></span>
-                            <button id="fullscreen-btn" title="Pantalla Completa">⛶</button>
+                            <div class="osmd-ctrl-group">
+                                {% if FEATURES.get('musicxml_transposer', True) %}
+                                <span class="osmd-ctrl-label">Tono</span>
+                                <div class="osmd-pill-stepper">
+                                    <button type="button" id="transpose-down-btn" class="osmd-step-btn" title="Bajar 1 semitono">♭ −</button>
+                                    <select id="score-transpose-select" class="osmd-transpose-select" aria-label="Seleccionar transposición en semitonos" title="Transponer partitura en las 12 tonalidades">
+                                        <option value="-6">−6 st (Tritono)</option>
+                                        <option value="-5">−5 st (4.ª ↓)</option>
+                                        <option value="-4">−4 st (3.ª M ↓)</option>
+                                        <option value="-3">−3 st (3.ª m ↓)</option>
+                                        <option value="-2">−2 st (1 tono ↓)</option>
+                                        <option value="-1">−1 st (½ tono ↓)</option>
+                                        <option value="0" selected>Original (0)</option>
+                                        <option value="1">+1 st (½ tono ↑)</option>
+                                        <option value="2">+2 st (1 tono ↑)</option>
+                                        <option value="3">+3 st (3.ª m ↑)</option>
+                                        <option value="4">+4 st (3.ª M ↑)</option>
+                                        <option value="5">+5 st (4.ª ↑)</option>
+                                        <option value="6">+6 st (Tritono ↑)</option>
+                                    </select>
+                                    <button type="button" id="transpose-up-btn" class="osmd-step-btn" title="Subir 1 semitono">+ ♯</button>
+                                </div>
+                                <a id="download-transposed-xml" href="#" class="osmd-xml-dl-btn hidden" title="Descargar MusicXML en esta tonalidad">⬇ XML</a>
+                                <span id="osmd-transposing-pill" class="osmd-status-pill hidden">Actualizando…</span>
+                                {% endif %}
+                            </div>
+
+                            {% if FEATURES.get('score_audio_sync', True) and obra.audio %}
+                            <div class="osmd-ctrl-group">
+                                <button type="button" id="toggle-score-sync-btn" class="osmd-btn-pill osmd-sync-btn active" title="Resaltar compás actual sincronizado con el audio (clic en cualquier compás para saltar)">
+                                    🎯 Seguir audio
+                                </button>
+                                <span id="osmd-measure-badge" class="osmd-measure-badge hidden">Compás 1</span>
+                            </div>
+                            {% endif %}
+
+                            <div class="osmd-ctrl-group">
+                                <button type="button" id="toggle-multirest-btn" class="osmd-btn-pill active" title="Agrupar compases consecutivos de silencio en las partes visibles (dividiendo en cambios de sección)">
+                                    𝄻 Agrupar silencios
+                                </button>
+                                <div class="osmd-pill-stepper">
+                                    <button type="button" id="zoom-out-btn" class="osmd-step-btn" title="Alejar">−</button>
+                                    <button type="button" id="zoom-display-btn" class="osmd-zoom-readout" title="Restablecer Zoom">100%</button>
+                                    <button type="button" id="zoom-in-btn" class="osmd-step-btn" title="Acercar">+</button>
+                                </div>
+                                <button type="button" id="toggle-view-btn" class="osmd-btn-pill" title="Alternar entre vista paginada y continua horizontal">Paginada</button>
+                                <button type="button" id="fullscreen-btn" class="osmd-btn-pill" title="Pantalla Completa">⛶</button>
+                            </div>
                         </div>
+                        {% if FEATURES.get('score_audio_sync', True) and obra.audio %}
+                        <div class="osmd-sync-hint">💡 Haz clic sobre cualquier compás de la partitura para escuchar desde ese punto.</div>
+                        {% endif %}
                         <div id="osmd-container"></div>
                     </div>
                 </div>
-    
-    <script>
-    (function() {
-        const musicXmlUrl = "{{ url_for('static', filename=obra.partitura) }}";
-        const container = document.getElementById('osmd-container');
-        const zoomDisplay = document.getElementById('zoom-display-btn');
-        const transposeDisplay = document.getElementById('transpose-display');
-        let osmd;
-        let isHorizontalView = false; // Estado para controlar la vista
-        let scoreLoaded = false; // Bandera para saber si la partitura ya se cargó
-        let currentTransposition = 0; // Estado para la transposición en semitonos
-        
-        // Niveles de zoom predefinidos para asegurar un paso por 100%
-        const zoomLevels = [0.5, 0.75, 0.9, 1.0, 1.1, 1.25, 1.5, 2.0];
 
-        // Función para actualizar el valor del input de zoom
-        function updateZoomDisplay() {
-            zoomDisplay.textContent = Math.round(osmd.zoom * 100) + '%';
-        }
-        
-        // Función para cargar y renderizar la partitura
-        function loadAndRenderScore() {
-            // Si ya está cargada, no hacemos nada.
-            if (scoreLoaded) return;
+                <script>
+                (function() {
+                    const obraId = {{ obra.id }};
+                    const obraSlug = {{ obra.slug | tojson }};
+                    const obraTitle = {{ obra.titulo | tojson }};
+                    const obraAudioUrl = {{ (url_for('static', filename=obra.audio) if obra.audio else None) | tojson }};
+                    const baseMusicXmlUrl = {{ url_for('static', filename=obra.partitura) | tojson }};
+                    const transposeApiBase = {{ url_for('api_partitura_transpuesta', slug=obra.slug) | tojson }};
+                    const syncApiUrl = {{ url_for('api_score_sync', slug=obra.slug) | tojson }};
+                    const syncFeatureEnabled = {{ 'true' if (FEATURES.get('score_audio_sync', True) and obra.audio) else 'false' }};
 
-            // Mostramos un mensaje de carga
-            container.innerHTML = '<p>Cargando partitura...</p>';
+                    const container = document.getElementById('osmd-container');
+                    const zoomDisplay = document.getElementById('zoom-display-btn');
+                    const transposeSelect = document.getElementById('score-transpose-select');
+                    const xmlDlBtn = document.getElementById('download-transposed-xml');
+                    const syncToggleBtn = document.getElementById('toggle-score-sync-btn');
+                    const multirestToggleBtn = document.getElementById('toggle-multirest-btn');
+                    const measureBadge = document.getElementById('osmd-measure-badge');
 
-            let options;
-            if (isHorizontalView) {
-                // Opciones para la VISTA HORIZONTAL
-                options = {
-                    autoResize: false, // ¡CLAVE! Desactivamos el auto-ajuste
-                    backend: "svg",
-                    drawTitle: false,
-                    // ¡LA OPCIÓN MÁGICA PARA LA VISTA HORIZONTAL!
-                    renderSingleHorizontalStaffline: true
-                };
-            } else {
-                // Opciones para la VISTA PAGINADA (por defecto)
-                options = {
-                    autoResize: true, backend: "svg", drawTitle: false, drawComposer: false, renderMultimeasureRests: true };
-            }
+                    let osmd = null;
+                    let isHorizontalView = false;
+                    let scoreLoaded = false;
+                    let savedVisibilityByName = null;
+                    let currentSemitones = 0;
+                    let currentZoom = 1.0;
 
-            osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay("osmd-container", options);
-            osmd.TransposeCalculator = new opensheetmusicdisplay.TransposeCalculator();
+                    // Silencios multicompás inteligentes conscientes de secciones
+                    let multirestsEnabled = true;
+                    let currentSectionMeta = null;
+                    let origEndingBarStyles = [];
 
-            // Aplicar la clase para el scroll si es vista horizontal
-            container.classList.toggle('horizontal-scroll', isHorizontalView);
+                    // Estado de sincronización Partitura <-> Audio
+                    let syncEnabled = true;
+                    let syncTimeline = null;
+                    let measureBoxes = [];
+                    let activeMeasureIndex = -1;
 
-            osmd.load(musicXmlUrl)
-            .then(() => {
-                scoreLoaded = true; // <-- Marcamos como cargada
-                osmd.TransposeCalculator = new opensheetmusicdisplay.TransposeCalculator();
-                currentTransposition = 0;
-                if (transposeDisplay) transposeDisplay.textContent = '0';
-                // Limpiamos los controles de instrumentos antes de volver a crearlos
-                document.getElementById('instrument-controls').innerHTML = '';
+                    const zoomLevels = [0.5, 0.75, 0.9, 1.0, 1.1, 1.25, 1.5, 2.0];
 
-                // Renderizamos la partitura.
-                osmd.render();
-
-                // --- AJUSTE DE ZOOM AUTOMÁTICO PARA VISTA HORIZONTAL ---
-                if (isHorizontalView) {
-                    // Esperamos un instante para que el SVG tenga dimensiones
-                    setTimeout(() => {
-                        // Multiplicamos por 0.98 para dejar un pequeño margen a la derecha
-                        const zoomFactor = (container.clientWidth / osmd.sheet.SheetBoundaries.x);
-                        osmd.zoomTo(zoomFactor);
-                    }, 10);
-                }
-                console.log("Partitura cargada correctamente");
-
-                // --- Lógica para la selección de instrumentos ---
-                const instrumentControlsContainer = document.getElementById('instrument-controls');
-
-                // --- CLASIFICADOR DE FAMILIAS DE INSTRUMENTOS ---
-                // Esta función determina la familia de un instrumento basándose en palabras clave.
-                // Maneja variaciones como "Flauta 1", "Violin II", etc.
-                function getInstrumentFamily(instrumentName) {
-                    const name = instrumentName.toLowerCase().replace(' ii', ' 2').replace(' i', ' 1');
-                    // Familias por tipo de instrumento
-                    if (['flaut', 'piccolo', 'oboe', 'corno', 'clarinete', 'fagot', 'saxof', 'trompeta', 'trombón', 'tuba', 'quena', 'zampoña'].some(v => name.includes(v))) return 'Vientos';
-                    if (['violín', 'violin', 'viola', 'violonchelo', 'cello', 'contrabajo', 'double bass', 'guitarra', 'arpa', 'charango'].some(v => name.includes(v))) return 'Cuerdas';
-                    if (['soprano', 'alto', 'tenor', 'bajo', 'bass','voz', 'voice', 'coro', 'mezzo', 'baritono', 'hombre', 'mujer'].some(v => name.includes(v))) return 'Coro';
-                    if (['timbal', 'pandereta', 'bombo', 'batería', 'platillo', 'xilófono', 'marimba', 'glockenspiel', 'percusión', 'percussion', 'pandero'].some(v => name.includes(v))) return 'Percusión';
-                    if (['piano', 'órgano', 'keyboard', 'celesta'].some(v => name.includes(v))) return 'Teclados';
-                    
-                    return 'Otros'; // Familia por defecto
-                }
-
-                if (osmd.sheet.Instruments.length > 1) { // Solo mostrar si hay más de un instrumento
-                    {% if obra.ensambles %}
-                    // 0. Crear sección destacada de Arreglos y Ensambles
-                    const ensamblesDiv = document.createElement('div');
-                    ensamblesDiv.className = 'ensambles-preset-container';
-                    ensamblesDiv.innerHTML = `
-                        <div class="ensambles-title">✨ Arreglos y Ensambles Disponibles:</div>
-                        <div class="ensambles-buttons-group">
-                            {% for ensamble in obra.ensambles %}
-                                <button class="ensamble-preset-btn" data-ensamble-name="{{ ensamble.nombre }}" data-instrumentos='{{ ensamble.instrumentos | tojson }}'>
-                                    {% if 'Órgano' in ensamble.nombre or 'Organo' in ensamble.nombre %}🎹{% elif 'Cuerdas' in ensamble.nombre %}🎻{% else %}🎼{% endif %}
-                                    {{ ensamble.nombre }}
-                                </button>
-                            {% endfor %}
-                        </div>
-                    `;
-                    instrumentControlsContainer.appendChild(ensamblesDiv);
-                    {% endif %}
-
-                    // Crear botones de "Todos" y "Ninguno"
-                    const controlsDiv = document.createElement('div');
-                    controlsDiv.className = 'instrument-select-all-controls';
-                    controlsDiv.innerHTML = `
-                        <div class="instrument-checkbox-item master">
-                            <input type="checkbox" id="toggle-all-instr-check" checked>
-                            <label for="toggle-all-instr-check">Todos los Instrumentos</label>
-                        </div>
-                    `;
-                    instrumentControlsContainer.appendChild(controlsDiv);
-
-                    document.getElementById('toggle-all-instr-check').addEventListener('change', (event) => {
-                        const isChecked = event.target.checked;
-                        // Actualizar la visibilidad de todos los instrumentos en OSMD
-                        osmd.sheet.Instruments.forEach(instrument => instrument.Visible = isChecked);
-                        // Actualizar el estado visual de todos los demás checkboxes
-                        instrumentControlsContainer.querySelectorAll('input[type="checkbox"]').forEach(checkbox => {
-                            checkbox.checked = isChecked;
-                        });
-                        // Quitar estado activo de los ensambles presets
-                        instrumentControlsContainer.querySelectorAll('.ensamble-preset-btn').forEach(btn => btn.classList.remove('active'));
-                        osmd.render();
-                    });
-
-                    // 1. Agrupar instrumentos por familia
-                    const groupedInstruments = {};
-                    osmd.sheet.Instruments.forEach((instrument, index) => {
-                        const family = getInstrumentFamily(instrument.Name);
-                        if (!groupedInstruments[family]) {
-                            groupedInstruments[family] = [];
+                    function updateZoomDisplay() {
+                        if (osmd && zoomDisplay) {
+                            zoomDisplay.textContent = Math.round(osmd.zoom * 100) + '%';
                         }
-                        groupedInstruments[family].push({ instrument, index });
-                    });
-
-                    // 2. Crear los checkboxes para cada grupo
-                    for (const family in groupedInstruments) {
-                        const familyContainer = document.createElement('div');
-                        familyContainer.className = 'instrument-family-group';
-
-                        // Checkbox maestro para la familia
-                        familyContainer.innerHTML += `
-                            <div class="instrument-checkbox-item master">
-                                <input type="checkbox" id="family-check-${family}" data-family="${family}" checked>
-                                <label for="family-check-${family}">${family}</label>
-                            </div>
-                            <div class="family-separator"></div>
-                        `;
-
-                        // Checkboxes para instrumentos individuales
-                        groupedInstruments[family].forEach(item => {
-                            const { instrument, index } = item;
-                            familyContainer.innerHTML += `
-                                <div class="instrument-checkbox-item">
-                                    <input type="checkbox" id="instr-check-${index}" data-instrument-index="${index}" data-family-member="${family}" checked>
-                                    <label for="instr-check-${index}">${instrument.Name}</label>
-                                </div>
-                            `;
-                        });
-
-                        instrumentControlsContainer.appendChild(familyContainer);
                     }
 
-                    // --- Función para actualizar los checkboxes maestros ---
-                    function updateMasterCheckboxes() {
-                        // Actualizar el checkbox "Todos"
-                        const allInstrumentCheckboxes = document.querySelectorAll('input[data-instrument-index]');
-                        const allInstrumentsChecked = Array.from(allInstrumentCheckboxes).every(cb => cb.checked);
-                        document.getElementById('toggle-all-instr-check').checked = allInstrumentsChecked;
-
-                        // Actualizar cada checkbox de familia
-                        document.querySelectorAll('input[data-family]').forEach(familyCheckbox => {
-                            const family = familyCheckbox.dataset.family;
-                            const familyMemberCheckboxes = document.querySelectorAll(`input[data-family-member="${family}"]`);
-                            const allFamilyMembersChecked = Array.from(familyMemberCheckboxes).every(cb => cb.checked);
-                            familyCheckbox.checked = allFamilyMembersChecked;
-                        });
+                    function getActiveScoreUrl() {
+                        if (currentSemitones === 0) return baseMusicXmlUrl;
+                        return `${transposeApiBase}?semitones=${currentSemitones}`;
                     }
 
-                    // --- Configuración de los eventos de Presets de Ensambles ---
-                    const ensambleBtns = instrumentControlsContainer.querySelectorAll('.ensamble-preset-btn');
-                    function normalizeStr(str) {
-                        return str.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+                    function updateTransposeControlsUI() {
+                        if (transposeSelect) transposeSelect.value = String(currentSemitones);
+                        if (xmlDlBtn) {
+                            if (currentSemitones !== 0) {
+                                xmlDlBtn.href = `${transposeApiBase}?semitones=${currentSemitones}&download=1`;
+                                xmlDlBtn.classList.remove('hidden');
+                            } else {
+                                xmlDlBtn.classList.add('hidden');
+                            }
+                        }
                     }
-                    
-                    ensambleBtns.forEach(btn => {
-                        btn.addEventListener('click', () => {
-                            ensambleBtns.forEach(b => b.classList.remove('active'));
-                            btn.classList.add('active');
 
-                            const targetInstrs = JSON.parse(btn.dataset.instrumentos || '[]');
-                            const isTodos = targetInstrs.some(i => i.toLowerCase() === 'todos');
-                            const normalizedTargets = targetInstrs.map(i => normalizeStr(i));
+                    function getInstrumentFamily(instrumentName) {
+                        const name = (instrumentName || '').toLowerCase().replace(' ii', ' 2').replace(' i', ' 1');
+                        if (['flaut', 'piccolo', 'oboe', 'corno', 'clarinete', 'fagot', 'saxof', 'trompeta', 'trombón', 'tuba', 'quena', 'zampoña'].some(v => name.includes(v))) return 'Vientos';
+                        if (['violín', 'violin', 'viola', 'violonchelo', 'cello', 'contrabajo', 'double bass', 'guitarra', 'arpa', 'charango'].some(v => name.includes(v))) return 'Cuerdas';
+                        if (['soprano', 'alto', 'tenor', 'bajo', 'bass', 'voz', 'voice', 'coro', 'mezzo', 'baritono', 'barítono', 'solista', 'hombre', 'mujer'].some(v => name.includes(v))) return 'Coro y Voces';
+                        if (['timbal', 'pandereta', 'bombo', 'batería', 'platillo', 'xilófono', 'marimba', 'glockenspiel', 'percusión', 'percussion', 'pandero'].some(v => name.includes(v))) return 'Percusión';
+                        if (['piano', 'órgano', 'organo', 'keyboard', 'celesta'].some(v => name.includes(v))) return 'Teclados';
+                        return 'Otros';
+                    }
 
-                            osmd.sheet.Instruments.forEach((instrument, idx) => {
-                                let visible = false;
-                                if (isTodos) {
-                                    visible = true;
-                                } else {
-                                    const normName = normalizeStr(instrument.Name);
-                                    visible = normalizedTargets.some(target => normName.includes(target) || target.includes(normName));
+                    // ====== Geometría SVG de compases para resaltado y clic ======
+                    function rebuildMeasureGeometry() {
+                        measureBoxes = [];
+                        activeMeasureIndex = -1;
+                        container.querySelectorAll('.osmd-sync-highlight-rect').forEach(r => r.remove());
+                        if (!osmd || !osmd.GraphicSheet || !Array.isArray(osmd.GraphicSheet.MeasureList)) return;
+
+                        const unitPx = (osmd.EngravingRules && osmd.EngravingRules.UnitInPixels) || 10;
+                        const svgs = Array.from(container.querySelectorAll('svg'));
+                        if (svgs.length === 0) return;
+
+                        osmd.GraphicSheet.MeasureList.forEach((staves, mIdx) => {
+                            if (!Array.isArray(staves)) return;
+                            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+                            let pageIdx = 0;
+                            staves.forEach(gm => {
+                                if (!gm || !gm.PositionAndShape) return;
+                                const ps = gm.PositionAndShape;
+                                const ax = ps.AbsolutePosition.x;
+                                const ay = ps.AbsolutePosition.y;
+                                const w = ps.Size ? ps.Size.width : (ps.BorderRight - ps.BorderLeft);
+                                const h = ps.Size && ps.Size.height > 0 ? ps.Size.height : 4.0;
+                                if (w <= 0) return;
+                                minX = Math.min(minX, ax);
+                                minY = Math.min(minY, ay);
+                                maxX = Math.max(maxX, ax + w);
+                                maxY = Math.max(maxY, ay + Math.max(4.0, h));
+                                if (gm.ParentMusicSystem && gm.ParentMusicSystem.Parent && gm.ParentMusicSystem.Parent.PageNumber) {
+                                    pageIdx = Math.max(0, gm.ParentMusicSystem.Parent.PageNumber - 1);
                                 }
-                                instrument.Visible = visible;
-                                const cb = document.getElementById(`instr-check-${idx}`);
-                                if (cb) cb.checked = visible;
                             });
-
-                            updateMasterCheckboxes();
-                            osmd.render();
+                            if (minX < Infinity && maxX > minX) {
+                                measureBoxes[mIdx] = {
+                                    m: mIdx,
+                                    pageIdx: Math.min(pageIdx, svgs.length - 1),
+                                    x: minX * unitPx,
+                                    y: (minY - 1.3) * unitPx,
+                                    w: (maxX - minX) * unitPx,
+                                    h: (maxY - minY + 2.6) * unitPx,
+                                };
+                            }
                         });
-                    });
 
-                    // 3. Lógica para los checkboxes
-                    instrumentControlsContainer.addEventListener('change', (event) => {
-                        if (event.target.type === 'checkbox') {
-                            const isChecked = event.target.checked;
-                            // Al tocar un checkbox manual, desactivar el resaltado de botones de preset
-                            ensambleBtns.forEach(b => b.classList.remove('active'));
+                        // Propagar geometría en silencios multicompás colapsados [idx .. idx + span - 1]
+                        if (osmd.sheet && Array.isArray(osmd.sheet.SourceMeasures)) {
+                            const totalM = osmd.sheet.SourceMeasures.length;
+                            osmd.sheet.SourceMeasures.forEach((sm, idx) => {
+                                const span = (sm && sm.multipleRestMeasures > 1) ? sm.multipleRestMeasures : 0;
+                                if (span > 1 && measureBoxes[idx]) {
+                                    const endIdx = Math.min(totalM - 1, idx + span - 1);
+                                    measureBoxes[idx].multiStart = idx;
+                                    measureBoxes[idx].multiEnd = endIdx;
+                                    for (let k = idx + 1; k <= endIdx; k++) {
+                                        if (!measureBoxes[k]) {
+                                            measureBoxes[k] = Object.assign({}, measureBoxes[idx], {
+                                                m: k,
+                                                multiStart: idx,
+                                                multiEnd: endIdx,
+                                            });
+                                        }
+                                    }
+                                }
+                            });
+                        }
+                    }
 
-                            // Checkbox maestro de familia
-                            if (event.target.dataset.family) {
-                                const family = event.target.dataset.family;
-                                document.querySelectorAll(`input[data-family-member="${family}"]`).forEach(childCheckbox => {
-                                    childCheckbox.checked = isChecked;
-                                    const index = parseInt(childCheckbox.dataset.instrumentIndex, 10);
-                                    if (osmd.sheet.Instruments[index]) osmd.sheet.Instruments[index].Visible = isChecked;
-                                });
-                                updateMasterCheckboxes();
-                            } 
-                            // Checkbox de instrumento individual
-                            else if (event.target.dataset.instrumentIndex) {
-                                const index = parseInt(event.target.dataset.instrumentIndex, 10);
-                                if (osmd.sheet.Instruments[index]) osmd.sheet.Instruments[index].Visible = isChecked;
-                                // Si se deselecciona un instrumento, actualizamos los maestros
-                                updateMasterCheckboxes();
+                    // ====== Detección de límites de sección en MusicXML para silencios multicompás ======
+                    const SECTION_BAR_STYLES = new Set(['light-light', 'light-heavy', 'heavy-light', 'heavy-heavy', 'dashed', 'dotted']);
+                    const GLOBAL_SECTION_WORDS_RE = /^(adagio|largo|larghetto|lento|grave|andante|andantino|moderato|allegretto|allegro|vivace|presto|prestissimo|maestoso|sostenuto|tempo\b|a\s+tempo|meno\s+mosso|pi[uù]\s+mosso|coda|fine|d\.?\s*c\.?|d\.?\s*s\.?|al\s+coda|al\s+fine|intro|coro|estrofa|puente|interludio|final)\b/i;
+                    const AGOGIC_NO_MERGE_RE = /\b(rit\.?|ritard|rall\.?|accel\.?|allarg|calando|morendo|smorz|fermata|g\.?\s*p\.?)\b/i;
+
+                    function parseXmlSectionMeta(xmlText) {
+                        try {
+                            const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
+                            const parts = Array.from(doc.getElementsByTagName('part'));
+                            if (!parts.length) return null;
+                            let maxM = 0;
+                            const partMeasures = parts.map(p => {
+                                const ms = Array.from(p.children).filter(el => el.tagName === 'measure');
+                                if (ms.length > maxM) maxM = ms.length;
+                                return ms;
+                            });
+                            if (maxM === 0) return null;
+
+                            const breaksBefore = new Array(maxM).fill(false);
+                            const breaksAfter = new Array(maxM).fill(false);
+                            const noMerge = new Array(maxM).fill(false);
+                            breaksBefore[0] = true;
+
+                            for (const ms of partMeasures) {
+                                for (let mIdx = 0; mIdx < ms.length; mIdx++) {
+                                    const mEl = ms[mIdx];
+                                    if (mEl.getAttribute('implicit') === 'yes') {
+                                        noMerge[mIdx] = true;
+                                    }
+                                    for (let c = 0; c < mEl.children.length; c++) {
+                                        const ch = mEl.children[c];
+                                        const tag = ch.tagName;
+                                        if (tag === 'attributes' && mIdx > 0) {
+                                            if (ch.getElementsByTagName('key').length > 0 || ch.getElementsByTagName('time').length > 0) {
+                                                breaksBefore[mIdx] = true;
+                                            }
+                                        } else if (tag === 'barline') {
+                                            const loc = (ch.getAttribute('location') || 'right').toLowerCase();
+                                            const bsEl = ch.getElementsByTagName('bar-style')[0];
+                                            const bs = bsEl ? (bsEl.textContent || '').trim().toLowerCase() : '';
+                                            const hasRepeat = ch.getElementsByTagName('repeat').length > 0;
+                                            const endEl = ch.getElementsByTagName('ending')[0];
+                                            const endType = endEl ? (endEl.getAttribute('type') || '').toLowerCase() : '';
+                                            if (loc === 'left') {
+                                                if (SECTION_BAR_STYLES.has(bs) || hasRepeat || endType === 'start') {
+                                                    breaksBefore[mIdx] = true;
+                                                }
+                                            } else {
+                                                if (SECTION_BAR_STYLES.has(bs) || hasRepeat || endType === 'stop' || endType === 'discontinue') {
+                                                    breaksAfter[mIdx] = true;
+                                                }
+                                            }
+                                            if (ch.getElementsByTagName('fermata').length > 0) {
+                                                breaksAfter[mIdx] = true;
+                                            }
+                                        } else if (tag === 'direction') {
+                                            if (
+                                                ch.getElementsByTagName('rehearsal').length > 0 ||
+                                                ch.getElementsByTagName('metronome').length > 0 ||
+                                                ch.getElementsByTagName('segno').length > 0 ||
+                                                ch.getElementsByTagName('coda').length > 0
+                                            ) {
+                                                breaksBefore[mIdx] = true;
+                                            }
+                                            const wordsEls = ch.getElementsByTagName('words');
+                                            for (let w = 0; w < wordsEls.length; w++) {
+                                                const txt = (wordsEls[w].textContent || '').trim();
+                                                if (!txt) continue;
+                                                if (AGOGIC_NO_MERGE_RE.test(txt)) {
+                                                    noMerge[mIdx] = true;
+                                                } else if (GLOBAL_SECTION_WORDS_RE.test(txt)) {
+                                                    breaksBefore[mIdx] = true;
+                                                }
+                                            }
+                                        } else if (tag === 'note') {
+                                            if (ch.getElementsByTagName('fermata').length > 0) {
+                                                breaksAfter[mIdx] = true;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            return { breaksBefore, breaksAfter, noMerge };
+                        } catch (e) {
+                            return null;
+                        }
+                    }
+
+                    function hasMeasureLyrics(ve) {
+                        if (!ve || !ve.LyricsEntries) return false;
+                        const le = ve.LyricsEntries;
+                        if (Array.isArray(le)) return le.length > 0;
+                        if (typeof le.size === 'number') return le.size > 0;
+                        if (typeof le.length === 'number') return le.length > 0;
+                        if (typeof le === 'object') return Object.keys(le).length > 0;
+                        return false;
+                    }
+
+                    function recomputeSmartMultirests() {
+                        if (!osmd || !osmd.sheet || !Array.isArray(osmd.sheet.SourceMeasures)) return;
+                        const sms = osmd.sheet.SourceMeasures;
+                        const totalM = sms.length;
+
+                        // 1. Restaurar estado limpio antes de cada render (evita fugas de estado interno de OSMD)
+                        for (let m = 0; m < totalM; m++) {
+                            const sm = sms[m];
+                            sm.multipleRestMeasures = 0;
+                            sm.multipleRestMeasureNumber = 0;
+                            sm.isReducedToMultiRest = false;
+                            if (origEndingBarStyles[m]) {
+                                sm.endingBarStyleEnum = origEndingBarStyles[m].enumVal;
+                                sm.endingBarStyleXml = origEndingBarStyles[m].xmlVal;
+                            }
+                        }
+
+                        if (osmd.EngravingRules) {
+                            osmd.EngravingRules.AutoGenerateMultipleRestMeasuresFromRestMeasures = false;
+                            osmd.EngravingRules.RenderMultipleRestMeasures = Boolean(multirestsEnabled && !isHorizontalView);
+                        }
+                        if (!multirestsEnabled || isHorizontalView || totalM < 2) return;
+
+                        // Identificar índices globales de pentagramas actualmente visibles
+                        const visibleStaffIndices = [];
+                        let gIdx = 0;
+                        (osmd.sheet.Instruments || []).forEach(inst => {
+                            (inst.Staves || []).forEach(st => {
+                                if (inst.Visible !== false && (!st.isVisible || st.isVisible())) {
+                                    visibleStaffIndices.push(gIdx);
+                                }
+                                gIdx++;
+                            });
+                        });
+                        if (visibleStaffIndices.length === 0) return;
+
+                        const meta = currentSectionMeta || {
+                            breaksBefore: new Array(totalM).fill(false),
+                            breaksAfter: new Array(totalM).fill(false),
+                            noMerge: new Array(totalM).fill(false),
+                        };
+
+                        const canRest = new Array(totalM).fill(false);
+                        const localBreakBefore = new Array(totalM).fill(false);
+                        const localBreakAfter = new Array(totalM).fill(false);
+
+                        for (let m = 0; m < totalM; m++) {
+                            const sm = sms[m];
+                            if (!sm || meta.noMerge[m] || sm.ImplicitMeasure) continue;
+
+                            // Compás completo (descarta anacrusas incompletas)
+                            const durVal = sm.Duration ? sm.Duration.RealValue : 0;
+                            const tsVal = sm.ActiveTimeSignature ? sm.ActiveTimeSignature.RealValue : 0;
+                            if (tsVal > 0 && Math.abs(durVal - tsVal) > 1e-4) continue;
+
+                            if (sm.FirstRepetitionInstructions && sm.FirstRepetitionInstructions.length > 0) {
+                                localBreakBefore[m] = true;
+                            }
+                            if (sm.LastRepetitionInstructions && sm.LastRepetitionInstructions.length > 0) {
+                                localBreakAfter[m] = true;
+                            }
+                            if (m > 0 && sm.TempoExpressions && sm.TempoExpressions.length > 0) {
+                                localBreakBefore[m] = true;
                             }
 
-                            osmd.render(); // Re-renderizar la partitura con los cambios
+                            // Revisar expresiones o cambios de clave propios de los pentagramas VISIBLES
+                            let staffExprBlocksMerge = false;
+                            for (let v = 0; v < visibleStaffIndices.length; v++) {
+                                const sIdx = visibleStaffIndices[v];
+                                const exprs = sm.StaffLinkedExpressions && sm.StaffLinkedExpressions[sIdx];
+                                if (exprs && exprs.length > 0 && m > 0) {
+                                    // Si el pentagrama visible tiene una indicación propia al inicio del compás, dividir sección allí; si es a mitad de compás, no fusionar
+                                    const allAtZero = exprs.every(ex => ex && ex.Timestamp && ex.Timestamp.RealValue === 0);
+                                    if (allAtZero) localBreakBefore[m] = true;
+                                    else staffExprBlocksMerge = true;
+                                }
+                                const lastInstr = sm.LastInstructionsStaffEntries && sm.LastInstructionsStaffEntries[sIdx];
+                                if (lastInstr && Array.isArray(lastInstr.Instructions) && lastInstr.Instructions.length > 0) {
+                                    localBreakAfter[m] = true;
+                                }
+                            }
+                            if (staffExprBlocksMerge) continue;
+
+                            let allVisibleArePureRest = true;
+                            const seenNotesPerStaff = new Map();
+                            visibleStaffIndices.forEach(sIdx => seenNotesPerStaff.set(sIdx, 0));
+
+                            const vcs = sm.VerticalSourceStaffEntryContainers || [];
+                            for (let c = 0; c < vcs.length; c++) {
+                                const vc = vcs[c];
+                                if (!vc || !Array.isArray(vc.StaffEntries)) continue;
+                                for (let v = 0; v < visibleStaffIndices.length; v++) {
+                                    const sIdx = visibleStaffIndices[v];
+                                    const se = vc.StaffEntries[sIdx];
+                                    if (!se) continue;
+                                    if (se.ChordContainers && se.ChordContainers.length > 0) {
+                                        allVisibleArePureRest = false;
+                                        break;
+                                    }
+                                    // Evitar crash en VexFlowMultiRestMeasure.format() cuando hay un StaffEntry vacío sin notas
+                                    if (!se.VoiceEntries || se.VoiceEntries.length === 0 || !se.VoiceEntries[0].Notes || se.VoiceEntries[0].Notes.length === 0) {
+                                        allVisibleArePureRest = false;
+                                        break;
+                                    }
+                                    for (let veIdx = 0; veIdx < se.VoiceEntries.length; veIdx++) {
+                                        const ve = se.VoiceEntries[veIdx];
+                                        if (hasMeasureLyrics(ve)) {
+                                            allVisibleArePureRest = false;
+                                            break;
+                                        }
+                                        const notes = ve.Notes || [];
+                                        for (let nIdx = 0; nIdx < notes.length; nIdx++) {
+                                            seenNotesPerStaff.set(sIdx, (seenNotesPerStaff.get(sIdx) || 0) + 1);
+                                            if (!notes[nIdx].isRest()) {
+                                                allVisibleArePureRest = false;
+                                                break;
+                                            }
+                                        }
+                                        if (!allVisibleArePureRest) break;
+                                    }
+                                    if (!allVisibleArePureRest) break;
+                                }
+                                if (!allVisibleArePureRest) break;
+                            }
+
+                            if (!allVisibleArePureRest) continue;
+                            for (const cnt of seenNotesPerStaff.values()) {
+                                if (cnt === 0) {
+                                    allVisibleArePureRest = false;
+                                    break;
+                                }
+                            }
+                            canRest[m] = allVisibleArePureRest;
+                        }
+
+                        // 2. Agrupar silencios consecutivos dividiendo estrictamente en cada límite de sección
+                        let i = 0;
+                        while (i < totalM) {
+                            if (!canRest[i]) {
+                                i++;
+                                continue;
+                            }
+                            const start = i;
+                            let end = i;
+                            while (
+                                end + 1 < totalM &&
+                                canRest[end + 1] &&
+                                !meta.breaksAfter[end] &&
+                                !localBreakAfter[end] &&
+                                !meta.breaksBefore[end + 1] &&
+                                !localBreakBefore[end + 1]
+                            ) {
+                                end++;
+                            }
+                            const span = end - start + 1;
+                            if (span >= 2) {
+                                sms[start].multipleRestMeasures = span;
+                                // Preservar la doble barra de cierre de sección (ej. light-light ||) al final del silencio multicompás
+                                if (origEndingBarStyles[end]) {
+                                    sms[start].endingBarStyleEnum = origEndingBarStyles[end].enumVal;
+                                    sms[start].endingBarStyleXml = origEndingBarStyles[end].xmlVal;
+                                }
+                            }
+                            i = end + 1;
+                        }
+                    }
+
+                    function highlightMeasure(mIdx, autoScroll = true) {
+                        if (mIdx === activeMeasureIndex) return;
+                        activeMeasureIndex = mIdx;
+                        container.querySelectorAll('.osmd-sync-highlight-rect').forEach(r => r.remove());
+
+                        if (mIdx < 0 || !syncEnabled || !measureBoxes[mIdx]) {
+                            if (measureBadge) measureBadge.classList.add('hidden');
+                            return;
+                        }
+
+                        const box = measureBoxes[mIdx];
+                        const svgs = container.querySelectorAll('svg');
+                        const svg = svgs[box.pageIdx];
+                        if (!svg) return;
+
+                        const ns = 'http://www.w3.org/2000/svg';
+                        const rect = document.createElementNS(ns, 'rect');
+                        rect.setAttribute('class', 'osmd-sync-highlight-rect');
+                        rect.setAttribute('x', String(box.x.toFixed(1)));
+                        rect.setAttribute('y', String(box.y.toFixed(1)));
+                        rect.setAttribute('width', String(box.w.toFixed(1)));
+                        rect.setAttribute('height', String(box.h.toFixed(1)));
+                        rect.setAttribute('rx', '6');
+                        svg.insertBefore(rect, svg.firstChild);
+
+                        if (measureBadge) {
+                            if (box.multiStart !== undefined && box.multiEnd !== undefined) {
+                                measureBadge.textContent = `Compás ${mIdx + 1} (${box.multiStart + 1}–${box.multiEnd + 1})`;
+                            } else {
+                                measureBadge.textContent = `Compás ${mIdx + 1}`;
+                            }
+                            measureBadge.classList.remove('hidden');
+                        }
+
+                        if (autoScroll) {
+                            const rectDom = rect.getBoundingClientRect();
+                            if (isHorizontalView) {
+                                const cRect = container.getBoundingClientRect();
+                                if (rectDom.right > cRect.right - 60 || rectDom.left < cRect.left + 30) {
+                                    container.scrollBy({ left: rectDom.left - cRect.left - cRect.width * 0.28, behavior: 'smooth' });
+                                }
+                            } else {
+                                const topLimit = 95;
+                                const botLimit = window.innerHeight - 135;
+                                if (rectDom.top < topLimit || rectDom.bottom > botLimit) {
+                                    rect.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                }
+                            }
+                        }
+                    }
+
+                    function syncScoreToTime(tSeconds) {
+                        if (!syncEnabled || !syncTimeline || !Array.isArray(syncTimeline.measures) || measureBoxes.length === 0) return;
+                        let foundM = -1;
+                        const wins = syncTimeline.measures;
+                        for (let i = 0; i < wins.length; i++) {
+                            if (tSeconds >= wins[i].t0 && tSeconds < wins[i].t1) {
+                                foundM = wins[i].m;
+                                break;
+                            }
+                        }
+                        if (foundM === -1 && wins.length > 0 && tSeconds >= wins[wins.length - 1].t1 && tSeconds <= wins[wins.length - 1].t1 + 2.5) {
+                            foundM = wins[wins.length - 1].m;
+                        }
+                        highlightMeasure(foundM, true);
+                    }
+
+                    async function ensureSyncTimeline() {
+                        if (!syncFeatureEnabled || syncTimeline) return;
+                        try {
+                            const res = await fetch(syncApiUrl);
+                            if (res.ok) syncTimeline = await res.json();
+                        } catch (e) {}
+                    }
+
+                    function renderAndRefreshOverlay() {
+                        if (!osmd) return;
+                        recomputeSmartMultirests();
+                        osmd.render();
+                        updateZoomDisplay();
+                        rebuildMeasureGeometry();
+                        if (window.FP && String(window.FP.songId || '') === String(obraId) && window.FP.audio && !window.FP.audio.paused) {
+                            syncScoreToTime(window.FP.audio.currentTime || 0);
+                        }
+                    }
+
+                    const xmlCache = new Map();
+                    const xmlInFlight = new Map();
+                    let transposeDebounceTimer = null;
+                    let loadSeq = 0;
+                    let lastKnownWidth = 0;
+                    let resizeTimer = null;
+
+                    function fetchScoreXmlText(semi) {
+                        if (xmlCache.has(semi)) return Promise.resolve(xmlCache.get(semi));
+                        if (xmlInFlight.has(semi)) return xmlInFlight.get(semi);
+                        const url = `${transposeApiBase}?semitones=${semi}`;
+                        const p = fetch(url)
+                            .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+                            .then(txt => { xmlCache.set(semi, txt); xmlInFlight.delete(semi); return txt; })
+                            .catch(err => { xmlInFlight.delete(semi); throw err; });
+                        xmlInFlight.set(semi, p);
+                        return p;
+                    }
+
+                    function prefetchNeighbors(centerSemi) {
+                        const idle = window.requestIdleCallback || (fn => setTimeout(fn, 180));
+                        idle(() => {
+                            [-1, 1].forEach(d => {
+                                const n = centerSemi + d;
+                                if (n >= -6 && n <= 6 && !xmlCache.has(n) && !xmlInFlight.has(n)) {
+                                    fetchScoreXmlText(n).catch(() => {});
+                                }
+                            });
+                        });
+                    }
+
+                    function setScoreBusy(busy) {
+                        const pill = document.getElementById('osmd-transposing-pill');
+                        if (pill) pill.classList.toggle('hidden', !busy);
+                        container.classList.toggle('is-busy', busy);
+                    }
+
+                    function loadAndRenderScore(preserveExistingInstance = false) {
+                        if (scoreLoaded && !preserveExistingInstance) return;
+                        const mySeq = ++loadSeq;
+
+                        if (!osmd || !preserveExistingInstance) {
+                            container.innerHTML = '<div class="osmd-skeleton-msg">Preparando partitura interactiva…</div>';
+                        } else {
+                            setScoreBusy(true);
+                        }
+
+                        ensureSyncTimeline();
+
+                        const libPromise = window.ensureOsmdLib ? window.ensureOsmdLib() : Promise.resolve();
+                        Promise.all([libPromise, fetchScoreXmlText(currentSemitones)])
+                            .then(([_, xmlText]) => {
+                                if (mySeq !== loadSeq) return null;
+                                currentSectionMeta = parseXmlSectionMeta(xmlText);
+                                if (!osmd || !preserveExistingInstance) {
+                                    // autoResize: false evita el doble re-render de VexFlow cuando aparece la barra de scroll vertical
+                                    const options = isHorizontalView
+                                        ? { autoResize: false, backend: "svg", drawTitle: false, renderSingleHorizontalStaffline: true }
+                                        : { autoResize: false, backend: "svg", drawTitle: false, drawComposer: false, renderMultimeasureRests: true };
+                                    container.innerHTML = '';
+                                    osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay("osmd-container", options);
+                                    window.__activeOsmd = osmd;
+                                    container.classList.toggle('horizontal-scroll', isHorizontalView);
+                                }
+                                return osmd.load(xmlText);
+                            })
+                            .then(() => {
+                                if (mySeq !== loadSeq) return;
+                                scoreLoaded = true;
+                                setScoreBusy(false);
+                                prefetchNeighbors(currentSemitones);
+
+                                if (osmd.EngravingRules) {
+                                    // Desactivar el autogenerador nativo (falla en pentagramas con letra y no divide en dobles barras)
+                                    osmd.EngravingRules.AutoGenerateMultipleRestMeasuresFromRestMeasures = false;
+                                    osmd.EngravingRules.RenderMultipleRestMeasures = Boolean(multirestsEnabled && !isHorizontalView);
+                                }
+                                origEndingBarStyles = (osmd.sheet && Array.isArray(osmd.sheet.SourceMeasures))
+                                    ? osmd.sheet.SourceMeasures.map(sm => ({
+                                        enumVal: sm.endingBarStyleEnum,
+                                        xmlVal: sm.endingBarStyleXml,
+                                    }))
+                                    : [];
+
+                                osmd.zoom = currentZoom;
+                                if (savedVisibilityByName && osmd.sheet && osmd.sheet.Instruments) {
+                                    osmd.sheet.Instruments.forEach(inst => {
+                                        if (Object.prototype.hasOwnProperty.call(savedVisibilityByName, inst.Name)) {
+                                            inst.Visible = savedVisibilityByName[inst.Name];
+                                        }
+                                    });
+                                }
+
+                                // Construir controles de instrumentos ANTES de osmd.render() y solo si aún no existen, evitando saltos de altura
+                                const instrumentControlsContainer = document.getElementById('instrument-controls');
+                                if (!preserveExistingInstance) {
+                                    instrumentControlsContainer.innerHTML = '';
+                                    if (osmd.sheet.Instruments.length > 1) {
+                                        instrumentControlsContainer.style.display = '';
+                                        {% if obra.ensambles %}
+                                        const ensamblesDiv = document.createElement('div');
+                                        ensamblesDiv.className = 'ensambles-preset-container';
+                                        ensamblesDiv.innerHTML = `
+                                            <span class="ensambles-inline-label">Versión:</span>
+                                            <div class="ensambles-buttons-group">
+                                                {% for ensamble in obra.ensambles %}
+                                                    <button type="button" class="ensamble-preset-btn" data-ensamble-name="{{ ensamble.nombre }}" data-instrumentos='{{ ensamble.instrumentos | tojson }}'>
+                                                        {{ ensamble.nombre }}
+                                                    </button>
+                                                {% endfor %}
+                                            </div>
+                                        `;
+                                        instrumentControlsContainer.appendChild(ensamblesDiv);
+                                        {% endif %}
+
+                                        const detailsEl = document.createElement('details');
+                                        detailsEl.className = 'instr-filter-details';
+                                        detailsEl.innerHTML = `
+                                            <summary class="instr-filter-summary">
+                                                <span>🎛️ Voces e instrumentos individuales (${osmd.sheet.Instruments.length})</span>
+                                                <span class="instr-filter-caret">▾</span>
+                                            </summary>
+                                            <div class="instr-filter-body"></div>
+                                        `;
+                                        const filterBody = detailsEl.querySelector('.instr-filter-body');
+
+                                        const controlsDiv = document.createElement('div');
+                                        controlsDiv.className = 'instrument-select-all-controls';
+                                        controlsDiv.innerHTML = `
+                                            <div class="instrument-checkbox-item master">
+                                                <input type="checkbox" id="toggle-all-instr-check" checked>
+                                                <label for="toggle-all-instr-check">Mostrar todos</label>
+                                            </div>
+                                        `;
+                                        filterBody.appendChild(controlsDiv);
+
+                                        const groupedInstruments = {};
+                                        osmd.sheet.Instruments.forEach((instrument, index) => {
+                                            const family = getInstrumentFamily(instrument.Name);
+                                            if (!groupedInstruments[family]) groupedInstruments[family] = [];
+                                            groupedInstruments[family].push({ instrument, index });
+                                        });
+
+                                        for (const family in groupedInstruments) {
+                                            const familyContainer = document.createElement('div');
+                                            familyContainer.className = 'instrument-family-group';
+                                            familyContainer.innerHTML = `
+                                                <div class="instrument-checkbox-item master">
+                                                    <input type="checkbox" id="family-check-${family}" data-family="${family}" checked>
+                                                    <label for="family-check-${family}">${family}</label>
+                                                </div>
+                                                <div class="family-separator"></div>
+                                            `;
+                                            groupedInstruments[family].forEach(({ instrument, index }) => {
+                                                const checkedAttr = instrument.Visible !== false ? 'checked' : '';
+                                                familyContainer.innerHTML += `
+                                                    <div class="instrument-checkbox-item">
+                                                        <input type="checkbox" id="instr-check-${index}" data-instrument-index="${index}" data-family-member="${family}" ${checkedAttr}>
+                                                        <label for="instr-check-${index}">${instrument.Name}</label>
+                                                    </div>
+                                                `;
+                                            });
+                                            filterBody.appendChild(familyContainer);
+                                        }
+                                        instrumentControlsContainer.appendChild(detailsEl);
+
+                                        function snapshotVisibility() {
+                                            savedVisibilityByName = {};
+                                            osmd.sheet.Instruments.forEach(inst => {
+                                                savedVisibilityByName[inst.Name] = inst.Visible;
+                                            });
+                                        }
+
+                                        function updateMasterCheckboxes() {
+                                            const allCbs = instrumentControlsContainer.querySelectorAll('input[data-instrument-index]');
+                                            const masterAll = document.getElementById('toggle-all-instr-check');
+                                            if (masterAll) masterAll.checked = Array.from(allCbs).every(cb => cb.checked);
+
+                                            instrumentControlsContainer.querySelectorAll('input[data-family]').forEach(familyCb => {
+                                                const fam = familyCb.dataset.family;
+                                                const members = instrumentControlsContainer.querySelectorAll(`input[data-family-member="${fam}"]`);
+                                                familyCb.checked = Array.from(members).every(cb => cb.checked);
+                                            });
+                                            snapshotVisibility();
+                                        }
+                                        updateMasterCheckboxes();
+
+                                        document.getElementById('toggle-all-instr-check').addEventListener('change', (ev) => {
+                                            const isChecked = ev.target.checked;
+                                            osmd.sheet.Instruments.forEach(inst => inst.Visible = isChecked);
+                                            instrumentControlsContainer.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = isChecked);
+                                            instrumentControlsContainer.querySelectorAll('.ensamble-preset-btn').forEach(b => b.classList.remove('active'));
+                                            snapshotVisibility();
+                                            renderAndRefreshOverlay();
+                                        });
+
+                                        const ensambleBtns = instrumentControlsContainer.querySelectorAll('.ensamble-preset-btn');
+                                        const normalizeStr = s => (s || '').toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+
+                                        ensambleBtns.forEach(btn => {
+                                            btn.addEventListener('click', () => {
+                                                ensambleBtns.forEach(b => b.classList.remove('active'));
+                                                btn.classList.add('active');
+                                                const targetInstrs = JSON.parse(btn.dataset.instrumentos || '[]');
+                                                const isTodos = targetInstrs.some(i => i.toLowerCase() === 'todos');
+                                                const normalizedTargets = targetInstrs.map(normalizeStr);
+
+                                                osmd.sheet.Instruments.forEach((inst, idx) => {
+                                                    let visible = isTodos;
+                                                    if (!isTodos) {
+                                                        const normName = normalizeStr(inst.Name);
+                                                        visible = normalizedTargets.some(t => normName.includes(t) || t.includes(normName));
+                                                    }
+                                                    inst.Visible = visible;
+                                                    const cb = document.getElementById(`instr-check-${idx}`);
+                                                    if (cb) cb.checked = visible;
+                                                });
+                                                updateMasterCheckboxes();
+                                                renderAndRefreshOverlay();
+                                            });
+                                        });
+
+                                        instrumentControlsContainer.onchange = (ev) => {
+                                            if (ev.target.type !== 'checkbox' || ev.target.id === 'toggle-all-instr-check') return;
+                                            const isChecked = ev.target.checked;
+                                            ensambleBtns.forEach(b => b.classList.remove('active'));
+
+                                            if (ev.target.dataset.family) {
+                                                const fam = ev.target.dataset.family;
+                                                instrumentControlsContainer.querySelectorAll(`input[data-family-member="${fam}"]`).forEach(cb => {
+                                                    cb.checked = isChecked;
+                                                    const idx = parseInt(cb.dataset.instrumentIndex, 10);
+                                                    if (osmd.sheet.Instruments[idx]) osmd.sheet.Instruments[idx].Visible = isChecked;
+                                                });
+                                            } else if (ev.target.dataset.instrumentIndex !== undefined) {
+                                                const idx = parseInt(ev.target.dataset.instrumentIndex, 10);
+                                                if (osmd.sheet.Instruments[idx]) osmd.sheet.Instruments[idx].Visible = isChecked;
+                                            }
+                                            updateMasterCheckboxes();
+                                            renderAndRefreshOverlay();
+                                        };
+                                    } else {
+                                        instrumentControlsContainer.style.display = 'none';
+                                    }
+                                }
+
+                                renderAndRefreshOverlay();
+                                lastKnownWidth = container.clientWidth;
+                            })
+                            .catch((error) => {
+                                setScoreBusy(false);
+                                console.error("Error al cargar la partitura:", error);
+                                if (!scoreLoaded) {
+                                    container.innerHTML = '<p style="color: #c0392b; padding: 16px;">No se pudo cargar la partitura interactiva.</p>';
+                                }
+                            });
+                    }
+
+                    window.__ensureOsmdLoaded = function() {
+                        const scoreContainer = document.getElementById('score-content-container');
+                        if (scoreContainer && scoreContainer.classList.contains('hidden')) {
+                            scoreContainer.classList.remove('hidden');
+                        }
+                        if (!scoreLoaded) loadAndRenderScore(false);
+                    };
+
+                    function applyTranspose(newSemi) {
+                        const clamped = Math.max(-6, Math.min(6, newSemi));
+                        if (clamped === currentSemitones && scoreLoaded) return;
+                        currentSemitones = clamped;
+                        updateTransposeControlsUI();
+                        setScoreBusy(true);
+                        clearTimeout(transposeDebounceTimer);
+                        transposeDebounceTimer = setTimeout(() => {
+                            loadAndRenderScore(Boolean(osmd && scoreLoaded));
+                        }, 115);
+                    }
+
+                    document.getElementById('transpose-up-btn')?.addEventListener('click', () => {
+                        applyTranspose(currentSemitones >= 6 ? -5 : currentSemitones + 1);
+                    });
+                    document.getElementById('transpose-down-btn')?.addEventListener('click', () => {
+                        applyTranspose(currentSemitones <= -6 ? 5 : currentSemitones - 1);
+                    });
+                    transposeSelect?.addEventListener('change', (e) => {
+                        applyTranspose(parseInt(e.target.value, 10) || 0);
+                    });
+
+                    syncToggleBtn?.addEventListener('click', () => {
+                        syncEnabled = !syncEnabled;
+                        syncToggleBtn.classList.toggle('active', syncEnabled);
+                        if (!syncEnabled) highlightMeasure(-1, false);
+                        else if (window.FP && String(window.FP.songId || '') === String(obraId) && window.FP.audio) {
+                            syncScoreToTime(window.FP.audio.currentTime || 0);
                         }
                     });
-                }
 
-            })
-            .catch((error) => {
-                console.error("Error al cargar la partitura:", error);
-                container.innerHTML = '<p style="color: red;">Error al cargar la partitura</p>';
-            });
-        }
+                    multirestToggleBtn?.addEventListener('click', () => {
+                        if (isHorizontalView) return;
+                        multirestsEnabled = !multirestsEnabled;
+                        multirestToggleBtn.classList.toggle('active', multirestsEnabled);
+                        if (osmd && scoreLoaded) renderAndRefreshOverlay();
+                    });
 
-        // --- Controles de Zoom ---
-        document.getElementById('zoom-in-btn').addEventListener('click', function() {
-            if (!osmd) return;
-            const currentZoom = osmd.zoom;
-            // Encuentra el siguiente nivel de zoom más alto
-            let nextZoom = zoomLevels.find(level => level > currentZoom);
-            if (!nextZoom) nextZoom = zoomLevels[zoomLevels.length - 1]; // Si ya es el máximo, se queda ahí
-            osmd.zoom = nextZoom;
-            osmd.render();
-            updateZoomDisplay();
-        });
-        
-        document.getElementById('zoom-out-btn').addEventListener('click', function() {
-            if (!osmd) return;
-            const currentZoom = osmd.zoom;
-            // Encuentra el siguiente nivel de zoom más bajo
-            let prevZoom = [...zoomLevels].reverse().find(level => level < currentZoom);
-            if (!prevZoom) prevZoom = zoomLevels[0]; // Si ya es el mínimo, se queda ahí
-            osmd.zoom = prevZoom;
-            osmd.render();
-            updateZoomDisplay();
-        });
-        
-        // --- Lógica para el botón de reseteo de zoom ---
-        zoomDisplay.addEventListener('click', function() {
-            if (!osmd) return;
-            osmd.zoom = 1.0;
-            osmd.render();
-            updateZoomDisplay();
-        });
+                    // Clic en cualquier compás de la partitura -> saltar el reproductor a ese compás
+                    container.addEventListener('click', (ev) => {
+                        if (!syncFeatureEnabled || !syncTimeline || !Array.isArray(syncTimeline.measures) || measureBoxes.length === 0) return;
+                        const svg = ev.target.closest('svg');
+                        if (!svg) return;
+                        const svgs = Array.from(container.querySelectorAll('svg'));
+                        const pIdx = svgs.indexOf(svg);
+                        if (pIdx < 0 || !svg.createSVGPoint || !svg.getScreenCTM) return;
 
-        // --- Controles de Transposición ---
-        function transposeScore(semitones) {
-            if (!osmd) return;
-            
-            if (!osmd.TransposeCalculator && opensheetmusicdisplay.TransposeCalculator) {
-                osmd.TransposeCalculator = new opensheetmusicdisplay.TransposeCalculator();
-            }
-            
-            var targetSheet = osmd.sheet || osmd.Sheet;
-            if (!targetSheet) return;
+                        const ctm = svg.getScreenCTM();
+                        if (!ctm) return;
+                        const pt = svg.createSVGPoint();
+                        pt.x = ev.clientX;
+                        pt.y = ev.clientY;
+                        const svgPt = pt.matrixTransform(ctm.inverse());
 
-            currentTransposition += semitones;
-            targetSheet.Transpose = currentTransposition;
-            
-            try {
-                osmd.updateGraphic();
-                osmd.render();
-            } catch (e) {
-                console.error("Error al re-renderizar tras transposición:", e);
-            }
+                        const clickedBox = measureBoxes.find(b => b && b.pageIdx === pIdx && svgPt.x >= b.x && svgPt.x <= (b.x + b.w) && svgPt.y >= b.y && svgPt.y <= (b.y + b.h));
+                        if (!clickedBox) return;
 
-            if (transposeDisplay) {
-                transposeDisplay.textContent = (currentTransposition > 0 ? '+' : '') + currentTransposition;
-            }
-        }
+                        const targetM = (clickedBox.multiStart !== undefined) ? clickedBox.multiStart : clickedBox.m;
+                        const win = syncTimeline.measures.find(w => w.m === targetM);
+                        if (!win || !window.FP || !obraAudioUrl) return;
 
+                        const a = window.FP.getGlobalAudio();
+                        if (String(window.FP.songId || '') !== String(obraId) || !a.src) {
+                            a.src = obraAudioUrl;
+                            a.load();
+                            window.FP.init(a, obraTitle, {{ prev_song_url | tojson if prev_song_url else 'null' }}, {{ next_song_url | tojson if next_song_url else 'null' }}, obraId, obraAudioUrl, obraSlug);
+                        }
+                        const seekAndPlay = () => {
+                            try { a.currentTime = win.t0; } catch (e) {}
+                            a.play().catch(() => {});
+                            highlightMeasure(targetM, false);
+                        };
+                        if (a.readyState >= 1) seekAndPlay();
+                        else a.addEventListener('loadedmetadata', seekAndPlay, { once: true });
+                    });
 
+                    if (window.__scoreSyncListener) window.removeEventListener('fp:time', window.__scoreSyncListener);
+                    window.__scoreSyncListener = function(ev) {
+                        const d = ev.detail || {};
+                        if (String(d.songId || '') !== String(obraId)) {
+                            highlightMeasure(-1, false);
+                            return;
+                        }
+                        if (scoreLoaded) syncScoreToTime(d.currentTime || 0);
+                    };
+                    window.addEventListener('fp:time', window.__scoreSyncListener);
 
-        // --- Lógica para cambiar de vista ---
-        document.getElementById('toggle-view-btn').addEventListener('click', function() {
-            isHorizontalView = !isHorizontalView; // Cambia el estado
-            this.textContent = isHorizontalView ? 'Horizontal' : 'Vertical';
-            
-            // Limpia el contenedor y vuelve a cargar la partitura con la nueva configuración
-            container.innerHTML = '';
-            loadAndRenderScore();
-        });
+                    document.getElementById('zoom-in-btn').addEventListener('click', () => {
+                        if (!osmd) return;
+                        currentZoom = zoomLevels.find(level => level > osmd.zoom + 0.01) || zoomLevels[zoomLevels.length - 1];
+                        osmd.zoom = currentZoom;
+                        renderAndRefreshOverlay();
+                    });
 
-        // --- Lógica para Pantalla Completa ---
-        document.getElementById('fullscreen-btn').addEventListener('click', function() {
-            const wrapper = document.getElementById('score-wrapper');
-            
-            if (!document.fullscreenElement) {
-                // Si no estamos en pantalla completa, la solicitamos para el contenedor principal.
-                if (wrapper.requestFullscreen) {
-                    wrapper.requestFullscreen();
-                } else if (wrapper.mozRequestFullScreen) { /* Firefox */
-                    wrapper.mozRequestFullScreen();
-                } else if (wrapper.webkitRequestFullscreen) { /* Chrome, Safari & Opera */
-                    wrapper.webkitRequestFullscreen();
-                } else if (wrapper.msRequestFullscreen) { /* IE/Edge */
-                    wrapper.msRequestFullscreen();
-                }
-            } else {
-                // Si ya estamos en pantalla completa, salimos.
-                if (document.exitFullscreen) {
-                    document.exitFullscreen();
-                } else if (document.mozCancelFullScreen) { /* Firefox */
-                    document.mozCancelFullScreen();
-                } else if (document.webkitExitFullscreen) { /* Chrome, Safari & Opera */
-                    document.webkitExitFullscreen();
-                } else if (document.msExitFullscreen) { /* IE/Edge */
-                    document.msExitFullscreen();
-                }
-            }
-        });
+                    document.getElementById('zoom-out-btn').addEventListener('click', () => {
+                        if (!osmd) return;
+                        currentZoom = [...zoomLevels].reverse().find(level => level < osmd.zoom - 0.01) || zoomLevels[0];
+                        osmd.zoom = currentZoom;
+                        renderAndRefreshOverlay();
+                    });
 
-        // Escuchamos el evento de cambio de pantalla completa para limpiar estilos y re-renderizar
-        if (window.__scoreFsHandler) document.removeEventListener('fullscreenchange', window.__scoreFsHandler);
-        window.__scoreFsHandler = function() {
-            const wrapper = document.getElementById('score-wrapper');
-            if (!wrapper) return;
-            if (document.fullscreenElement === wrapper) {
-                wrapper.classList.add('fullscreen-mode');
-            } else {
-                wrapper.classList.remove('fullscreen-mode');
-            }
-            // Forzamos un re-renderizado para que OSMD se ajuste al nuevo tamaño
-            if (osmd) setTimeout(() => osmd.render(), 50);
-        };
-        document.addEventListener('fullscreenchange', window.__scoreFsHandler);
+                    zoomDisplay.addEventListener('click', () => {
+                        if (!osmd) return;
+                        currentZoom = 1.0;
+                        osmd.zoom = currentZoom;
+                        renderAndRefreshOverlay();
+                    });
 
-        // --- Lógica para el botón de Mostrar/Ocultar Partitura ---
-        document.getElementById('toggle-score-btn').addEventListener('click', function() {
-            const scoreContainer = document.getElementById('score-content-container');
-            const isHidden = scoreContainer.classList.contains('hidden');
+                    document.getElementById('toggle-view-btn').addEventListener('click', function() {
+                        isHorizontalView = !isHorizontalView;
+                        this.textContent = isHorizontalView ? 'Horizontal' : 'Paginada';
+                        if (multirestToggleBtn) {
+                            multirestToggleBtn.disabled = isHorizontalView;
+                            multirestToggleBtn.classList.toggle('active', multirestsEnabled && !isHorizontalView);
+                        }
+                        scoreLoaded = false;
+                        osmd = null;
+                        container.innerHTML = '';
+                        loadAndRenderScore(false);
+                    });
 
-            if (isHidden) {
-                // Si está oculta, la mostramos
-                scoreContainer.classList.remove('hidden');
-                this.textContent = 'Ocultar Partitura';
-                // Si es la primera vez, cargamos la partitura
-                if (!scoreLoaded) {
-                    loadAndRenderScore();
-                }
-            } else {
-                // Si está visible, la ocultamos
-                scoreContainer.classList.add('hidden');
-                this.textContent = 'Mostrar Partitura';
-            }
-        });
+                    document.getElementById('fullscreen-btn').addEventListener('click', () => {
+                        const wrapper = document.getElementById('score-wrapper');
+                        if (!document.fullscreenElement) {
+                            if (wrapper.requestFullscreen) wrapper.requestFullscreen();
+                            else if (wrapper.webkitRequestFullscreen) wrapper.webkitRequestFullscreen();
+                        } else {
+                            if (document.exitFullscreen) document.exitFullscreen();
+                            else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+                        }
+                    });
 
-    })();
-    </script>
+                    if (window.__scoreFsHandler) document.removeEventListener('fullscreenchange', window.__scoreFsHandler);
+                    window.__scoreFsHandler = function() {
+                        const wrapper = document.getElementById('score-wrapper');
+                        if (!wrapper) return;
+                        wrapper.classList.toggle('fullscreen-mode', document.fullscreenElement === wrapper);
+                        if (osmd) setTimeout(() => renderAndRefreshOverlay(), 60);
+                    };
+                    document.addEventListener('fullscreenchange', window.__scoreFsHandler);
+
+                    document.getElementById('toggle-score-btn')?.addEventListener('click', function() {
+                        const scoreContainer = document.getElementById('score-content-container');
+                        const willShow = scoreContainer.classList.contains('hidden');
+                        scoreContainer.classList.toggle('hidden', !willShow);
+                        this.textContent = willShow ? '🎼 Ocultar Partitura Interactiva' : '🎼 Mostrar Partitura Interactiva';
+                        if (willShow && !scoreLoaded) {
+                            loadAndRenderScore(false);
+                        }
+                    });
+
+                    // Re-render controlado solo ante cambios reales de ancho (>24px), ignorando aparición de scrollbar vertical
+                    if (window.__osmdResizeObs) { try { window.__osmdResizeObs.disconnect(); } catch (e) {} }
+                    if (window.ResizeObserver) {
+                        window.__osmdResizeObs = new ResizeObserver(() => {
+                            if (!osmd || !scoreLoaded || isHorizontalView) return;
+                            const w = container.clientWidth;
+                            if (w > 0 && Math.abs(w - lastKnownWidth) > 24) {
+                                lastKnownWidth = w;
+                                clearTimeout(resizeTimer);
+                                resizeTimer = setTimeout(() => renderAndRefreshOverlay(), 140);
+                            }
+                        });
+                        window.__osmdResizeObs.observe(container);
+                    }
+
+                    // Solo cargar OSMD al inicio si la pestaña inicial del servidor es explícitamente panel-score
+                    const panelScoreEl = document.getElementById('panel-score');
+                    const initScoreBox = document.getElementById('score-content-container');
+                    if (panelScoreEl && !panelScoreEl.classList.contains('tab-hidden') && initScoreBox && !initScoreBox.classList.contains('hidden') && !scoreLoaded) {
+                        loadAndRenderScore(false);
+                    }
+                })();
+                </script>
+            </div>
             {% endif %}
 
-            {% include '_pdf_viewer.html' %}
-
-
+            {% if obra.letras_acordes %}
+            <div id="panel-pdf" class="obra-tab-panel {% if tabs_active and default_tab != 'panel-pdf' %}tab-hidden{% endif %}">
+                {% include '_pdf_viewer.html' %}
+            </div>
+            {% endif %}
 
             {% if obra.youtube_video_embed or obra.youtube_audio_embed %}
-                <div class="youtube-local-container" style="margin-top: 30px; margin-bottom: 25px;">
+            <div id="panel-video" class="obra-tab-panel {% if tabs_active and default_tab != 'panel-video' %}tab-hidden{% endif %}">
+                <div class="youtube-local-container">
                     <h4>📹 Videos de YouTube</h4>
                     {% if obra.youtube_video_embed and obra.youtube_audio_embed %}
                         <div class="player-selection-buttons" style="margin-bottom: 15px;">
-                            <button class="player-button active" onclick="showLocalYtPlayer('video')">🎻 Arreglo Cuerdas (YouTube)</button>
-                            <button class="player-button" onclick="showLocalYtPlayer('audio')">🎹 Arreglo Órgano (YouTube)</button>
+                            <button type="button" class="player-button active" onclick="showLocalYtPlayer('video')">🎻 Arreglo Cuerdas (YouTube)</button>
+                            <button type="button" class="player-button" onclick="showLocalYtPlayer('audio')">🎹 Arreglo Órgano (YouTube)</button>
                         </div>
                         <div id="localYtVideoPlayer" class="embed-container">
                             {{ obra.youtube_video_embed | safe }}
@@ -635,17 +1502,11 @@
                                 const aPlayer = document.getElementById('localYtAudioPlayer');
                                 const vBtn = document.querySelector('.player-button[onclick*="video"]');
                                 const aBtn = document.querySelector('.player-button[onclick*="audio"]');
-                                if (type === 'video') {
-                                    if(vPlayer) vPlayer.style.display = 'block';
-                                    if(aPlayer) aPlayer.style.display = 'none';
-                                    if(vBtn) vBtn.classList.add('active');
-                                    if(aBtn) aBtn.classList.remove('active');
-                                } else {
-                                    if(vPlayer) vPlayer.style.display = 'none';
-                                    if(aPlayer) aPlayer.style.display = 'block';
-                                    if(aBtn) aBtn.classList.add('active');
-                                    if(vBtn) vBtn.classList.remove('active');
-                                }
+                                const isVideo = (type === 'video');
+                                if (vPlayer) vPlayer.style.display = isVideo ? 'block' : 'none';
+                                if (aPlayer) aPlayer.style.display = isVideo ? 'none' : 'block';
+                                if (vBtn) vBtn.classList.toggle('active', isVideo);
+                                if (aBtn) aBtn.classList.toggle('active', !isVideo);
                             };
                         </script>
                     {% else %}
@@ -654,14 +1515,16 @@
                         </div>
                     {% endif %}
                 </div>
+            </div>
             {% endif %}
-        
+
         {% elif obra.tipo == 'youtube_selectable' %}
+            <div id="panel-video" class="obra-tab-panel {% if tabs_active and default_tab != 'panel-video' %}tab-hidden{% endif %}">
             {% if obra.youtube_video_embed and obra.youtube_audio_embed and obra.youtube_video_embed != obra.youtube_audio_embed %}
                 <h4>📹 Videos de YouTube</h4>
                 <div class="player-selection-buttons">
-                    <button class="player-button active" onclick="showPlayer('audio')">Escuchar Canción</button>
-                    <button class="player-button" onclick="showPlayer('video')">Ver Video</button>
+                    <button type="button" class="player-button active" onclick="showPlayer('audio')">Escuchar Canción</button>
+                    <button type="button" class="player-button" onclick="showPlayer('video')">Ver Video</button>
                 </div>
                 <div id="audioPlayer" class="embed-container">
                     {{ obra.youtube_audio_embed | safe }}
@@ -675,17 +1538,11 @@
                         const audioPlayer = document.getElementById('audioPlayer');
                         const videoButton = document.querySelector('.player-button[onclick*="video"]');
                         const audioButton = document.querySelector('.player-button[onclick*="audio"]');
-                        if (type === 'video') {
-                            if(videoPlayer) videoPlayer.style.display = 'block';
-                            if(audioPlayer) audioPlayer.style.display = 'none';
-                            if(videoButton) videoButton.classList.add('active');
-                            if(audioButton) audioButton.classList.remove('active');
-                        } else {
-                            if(videoPlayer) videoPlayer.style.display = 'none';
-                            if(audioPlayer) audioPlayer.style.display = 'block';
-                            if(audioButton) audioButton.classList.add('active');
-                            if(videoButton) videoButton.classList.remove('active');
-                        }
+                        const isVideo = (type === 'video');
+                        if (videoPlayer) videoPlayer.style.display = isVideo ? 'block' : 'none';
+                        if (audioPlayer) audioPlayer.style.display = isVideo ? 'none' : 'block';
+                        if (videoButton) videoButton.classList.toggle('active', isVideo);
+                        if (audioButton) audioButton.classList.toggle('active', !isVideo);
                     };
                 </script>
             {% else %}
@@ -694,54 +1551,342 @@
                     {{ (obra.youtube_audio_embed or obra.youtube_video_embed) | safe }}
                 </div>
             {% endif %}
+            </div>
 
-            {% include '_pdf_viewer.html' %}
-
+            {% if obra.letras_acordes %}
+            <div id="panel-pdf" class="obra-tab-panel {% if tabs_active and default_tab != 'panel-pdf' %}tab-hidden{% endif %}">
+                {% include '_pdf_viewer.html' %}
+            </div>
+            {% endif %}
         {% endif %}
 
-        {% if obra.descargas %}
+        <!-- ====== CENTRO DE DESCARGAS Y COMPARTIR ORGANIZADO POR TIPO ====== -->
+        {% if descargas_grupos and descargas_grupos.has_any %}
+        <div id="panel-downloads" class="obra-tab-panel {% if tabs_active and default_tab != 'panel-downloads' %}tab-hidden{% endif %}">
+        <div class="downloads-section">
+            <h4>📥 Descargar o Compartir Archivos</h4>
 
-            <div class="downloads-section" style="margin-top: 35px; margin-bottom: 25px;">
-                <h4>📥 Partituras y Documentos PDF para Descargar</h4>
-                <div class="downloads-buttons-grid" style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px;">
-                    {% for doc in obra.descargas %}
-                        <a href="{{ url_for('static', filename=doc.archivo) }}" target="_blank" download class="btn-download-pdf">
-                            📄 {{ doc.nombre }}
+            {# 1. Archivos principales (Audio MP3 y PDF principal) #}
+            {% if descargas_grupos.esenciales %}
+            <div class="dl-primary-grid">
+                {% for item in descargas_grupos.esenciales %}
+                {% set file_url = url_for('static', filename=item.archivo) %}
+                <div class="dl-primary-card">
+                    <div class="dl-primary-info">
+                        <span class="dl-primary-icon">{{ item.icono }}</span>
+                        <div>
+                            <div class="dl-primary-title">{{ item.nombre }}</div>
+                            {% if item.subtitulo %}<div class="dl-primary-sub">{{ item.subtitulo }}</div>{% endif %}
+                        </div>
+                    </div>
+                    <div class="dl-primary-actions">
+                        <a href="{{ file_url }}" download class="dl-action-btn dl-action-download" title="Descargar {{ item.nombre }}">
+                            ⬇ Descargar
                         </a>
+                        {% if item.shareable %}
+                        <button type="button"
+                                class="dl-action-btn dl-action-share js-share-trigger"
+                                data-share-title="{{ obra.titulo }} — {{ item.nombre }}"
+                                data-share-text="{{ obra.titulo }} ({{ item.nombre }})"
+                                data-share-file="{{ file_url }}"
+                                data-share-filename="{{ item.archivo.split('/')[-1] }}"
+                                title="Enviar archivo por WhatsApp o compartir">
+                            📤 Compartir
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            {# 2. Guiones y Reducciones (Coral, Vocal, Instrumental, Órgano y Coro...) #}
+            {% if descargas_grupos.guiones %}
+            <div class="dl-subgroup">
+                <div class="dl-subgroup-title">📑 Guiones y Arreglos</div>
+                <div class="dl-chips-grid">
+                    {% for doc in descargas_grupos.guiones %}
+                    {% set doc_url = url_for('static', filename=doc.archivo) %}
+                    <div class="dl-part-pill">
+                        <a href="{{ doc_url }}" target="_blank" download class="dl-part-main" title="Descargar {{ doc.nombre }}">
+                            <span>{{ doc.icono }} {{ doc.nombre }}</span>
+                            <span class="dl-part-arrow">⬇</span>
+                        </a>
+                        <button type="button"
+                                class="dl-part-share js-share-trigger"
+                                data-share-title="{{ obra.titulo }} — {{ doc.nombre }}"
+                                data-share-file="{{ doc_url }}"
+                                data-share-filename="{{ doc.archivo.split('/')[-1] }}"
+                                title="Compartir archivo">📤</button>
+                    </div>
                     {% endfor %}
                 </div>
             </div>
+            {% endif %}
+
+            {# 3. Particellas Individuales con Selección Múltiple (.ZIP) #}
+            {% if descargas_grupos.has_particellas %}
+            <form action="{{ url_for('descargar_partituras_zip', slug=obra.slug) }}" method="post" id="particellas-zip-form" class="dl-subgroup dl-particellas-box">
+                <div class="dl-particellas-header">
+                    <div>
+                        <div class="dl-subgroup-title" style="margin-bottom: 2px;">🎻 Particellas por Voz e Instrumento</div>
+                        <span class="dl-particellas-hint">Descarga una parte individual (⬇ / 📤) o marca varias para bajarlas juntas en ZIP.</span>
+                    </div>
+                    <div class="dl-zip-controls">
+                        {% if descargas_grupos.particellas_voces %}
+                        <button type="button" class="dl-quick-sel-btn" data-sel-group="voces">Voces</button>
+                        {% endif %}
+                        {% if descargas_grupos.particellas_instrumentos %}
+                        <button type="button" class="dl-quick-sel-btn" data-sel-group="instrumentos">Instrumentos</button>
+                        {% endif %}
+                        <button type="button" class="dl-quick-sel-btn" data-sel-group="todas">Todas</button>
+                        <button type="button" class="dl-quick-sel-btn" data-sel-group="ninguna">Limpiar</button>
+                        <button type="submit" id="btn-download-zip" class="dl-zip-submit-btn" disabled>
+                            📦 Descargar ZIP (<span id="zip-sel-count">0</span>)
+                        </button>
+                    </div>
+                </div>
+
+                {% if descargas_grupos.particellas_voces %}
+                <div class="dl-family-label">🎤 Voces</div>
+                <div class="dl-chips-grid">
+                    {% for p in descargas_grupos.particellas_voces %}
+                    {% set p_url = url_for('static', filename=p.archivo) %}
+                    <div class="dl-part-pill">
+                        <label class="dl-part-check-wrap" title="Incluir en paquete ZIP">
+                            <input type="checkbox" name="archivos" value="{{ p.archivo }}" data-part-kind="voces" class="js-zip-check">
+                        </label>
+                        <a href="{{ p_url }}" target="_blank" download class="dl-part-main" title="Descargar {{ p.nombre_completo }}">
+                            <span>{{ p.nombre }}</span>
+                            <span class="dl-part-arrow">⬇</span>
+                        </a>
+                        <button type="button"
+                                class="dl-part-share js-share-trigger"
+                                data-share-title="{{ obra.titulo }} — {{ p.nombre_completo }}"
+                                data-share-file="{{ p_url }}"
+                                data-share-filename="{{ p.archivo.split('/')[-1] }}"
+                                title="Compartir particella por WhatsApp">📤</button>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                {% if descargas_grupos.particellas_instrumentos %}
+                <div class="dl-family-label" style="margin-top: 12px;">🎻 Instrumentos</div>
+                <div class="dl-chips-grid">
+                    {% for p in descargas_grupos.particellas_instrumentos %}
+                    {% set p_url = url_for('static', filename=p.archivo) %}
+                    <div class="dl-part-pill">
+                        <label class="dl-part-check-wrap" title="Incluir en paquete ZIP">
+                            <input type="checkbox" name="archivos" value="{{ p.archivo }}" data-part-kind="instrumentos" class="js-zip-check">
+                        </label>
+                        <a href="{{ p_url }}" target="_blank" download class="dl-part-main" title="Descargar {{ p.nombre_completo }}">
+                            <span>{{ p.nombre }}</span>
+                            <span class="dl-part-arrow">⬇</span>
+                        </a>
+                        <button type="button"
+                                class="dl-part-share js-share-trigger"
+                                data-share-title="{{ obra.titulo }} — {{ p.nombre_completo }}"
+                                data-share-file="{{ p_url }}"
+                                data-share-filename="{{ p.archivo.split('/')[-1] }}"
+                                title="Compartir particella por WhatsApp">📤</button>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </form>
+            <script>
+            (function() {
+                const form = document.getElementById('particellas-zip-form');
+                if (!form) return;
+                const checks = Array.from(form.querySelectorAll('.js-zip-check'));
+                const zipBtn = document.getElementById('btn-download-zip');
+                const countSpan = document.getElementById('zip-sel-count');
+
+                function syncZipCount() {
+                    const n = checks.filter(c => c.checked).length;
+                    if (countSpan) countSpan.textContent = String(n);
+                    if (zipBtn) zipBtn.disabled = (n === 0);
+                }
+                checks.forEach(c => c.addEventListener('change', syncZipCount));
+
+                form.querySelectorAll('.dl-quick-sel-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const g = btn.dataset.selGroup;
+                        checks.forEach(c => {
+                            if (g === 'todas') c.checked = true;
+                            else if (g === 'ninguna') c.checked = false;
+                            else c.checked = (c.dataset.partKind === g);
+                        });
+                        syncZipCount();
+                    });
+                });
+            })();
+            </script>
+            {% endif %}
+
+            {# 4. Archivos técnicos de notación y MIDI (separados para no confundir con MP3 o PDF) #}
+            {% if descargas_grupos.digitales %}
+            <details class="dl-digital-details">
+                <summary class="dl-digital-summary">🎹 Archivos MIDI y Partitura Editable ({{ descargas_grupos.digitales|length }})</summary>
+                <div class="dl-chips-grid" style="margin-top: 10px;">
+                    {% for dig in descargas_grupos.digitales %}
+                    <a href="{{ url_for('static', filename=dig.archivo) }}" download class="btn-download-pdf">
+                        {{ dig.icono }} {{ dig.nombre }}
+                    </a>
+                    {% endfor %}
+                </div>
+            </details>
+            {% endif %}
+        </div>
+        </div>
         {% endif %}
 
-        {% if obra.tags %}
+        <script>
+        (function() {
+            // ====== Controlador de Pestañas Limpias de la Ficha + Waveform Inline ======
+            const tabsBar = document.getElementById('obra-tabs-bar');
+            if (tabsBar) {
+                const tabBtns = Array.from(tabsBar.querySelectorAll('.obra-tab-btn'));
+                const showAllBtn = document.getElementById('obra-tabs-show-all');
+                const panels = tabBtns.map(b => document.getElementById(b.dataset.targetPanel)).filter(Boolean);
+                let showingAll = false;
 
+                function activateTab(targetId) {
+                    showingAll = false;
+                    if (showAllBtn) {
+                        showAllBtn.classList.remove('active');
+                        showAllBtn.textContent = 'Ver todo';
+                    }
+                    tabBtns.forEach(btn => {
+                        const isAct = (btn.dataset.targetPanel === targetId);
+                        btn.classList.toggle('active', isAct);
+                        btn.setAttribute('aria-selected', String(isAct));
+                    });
+                    panels.forEach(p => p.classList.toggle('tab-hidden', p.id !== targetId));
+
+                    if (targetId === 'panel-score' && window.__ensureOsmdLoaded) {
+                        requestAnimationFrame(() => window.__ensureOsmdLoaded());
+                    } else if (targetId === 'panel-pdf' && window.__rerenderActivePdf) {
+                        requestAnimationFrame(() => window.__rerenderActivePdf());
+                    }
+                }
+
+                tabBtns.forEach(btn => {
+                    btn.addEventListener('click', () => activateTab(btn.dataset.targetPanel));
+                });
+
+                if (showAllBtn) {
+                    showAllBtn.addEventListener('click', () => {
+                        if (!showingAll) {
+                            showingAll = true;
+                            showAllBtn.classList.add('active');
+                            showAllBtn.textContent = 'Vista por pestañas';
+                            tabBtns.forEach(b => b.classList.remove('active'));
+                            panels.forEach(p => p.classList.remove('tab-hidden'));
+                            if (window.__rerenderActivePdf) requestAnimationFrame(() => window.__rerenderActivePdf());
+                            if (window.__ensureOsmdLoaded) setTimeout(() => window.__ensureOsmdLoaded(), 60);
+                        } else if (tabBtns[0]) {
+                            activateTab(tabBtns[0].dataset.targetPanel);
+                        }
+                    });
+                }
+            }
+
+            // ====== Waveform Acústica Inline de la Ficha ======
+            const wfCard = document.getElementById('detail-waveform-card');
+            const wfBarsBox = document.getElementById('detail-wf-bars');
+            const wfTimeEl = document.getElementById('detail-wf-time');
+            if (wfCard && wfBarsBox && window.FP) {
+                const songId = String(wfCard.dataset.id || '');
+                const songSlug = wfCard.dataset.slug || null;
+                const songTitle = wfCard.dataset.title || '';
+                const audioUrl = wfCard.dataset.audio || '';
+                const bars = Array.from(wfBarsBox.children);
+                const origDurText = wfTimeEl ? wfTimeEl.textContent : '';
+
+                function paintDetailWaveform(ratio) {
+                    const cutoff = Math.max(0, Math.min(1, ratio || 0)) * bars.length;
+                    bars.forEach((b, idx) => b.classList.toggle('is-played', idx < cutoff));
+                }
+
+                function seekDetailToClientX(clientX) {
+                    const rect = wfBarsBox.getBoundingClientRect();
+                    if (rect.width <= 0 || !audioUrl) return;
+                    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+                    const a = window.FP.getGlobalAudio();
+                    if (String(window.FP.songId || '') !== songId || !a.src) {
+                        a.src = audioUrl;
+                        a.load();
+                        window.FP.init(a, songTitle, {{ prev_song_url | tojson if prev_song_url else 'null' }}, {{ next_song_url | tojson if next_song_url else 'null' }}, songId, audioUrl, songSlug);
+                    }
+                    const applySeek = () => {
+                        if (a.duration > 0) {
+                            a.currentTime = ratio * a.duration;
+                            paintDetailWaveform(ratio);
+                        }
+                        a.play().catch(() => {});
+                    };
+                    if (a.readyState >= 1) applySeek();
+                    else a.addEventListener('loadedmetadata', applySeek, { once: true });
+                }
+
+                let dragging = false;
+                wfBarsBox.addEventListener('pointerdown', (e) => {
+                    dragging = true;
+                    try { wfBarsBox.setPointerCapture(e.pointerId); } catch (err) {}
+                    seekDetailToClientX(e.clientX);
+                });
+                wfBarsBox.addEventListener('pointermove', (e) => {
+                    if (dragging) seekDetailToClientX(e.clientX);
+                });
+                wfBarsBox.addEventListener('pointerup', () => { dragging = false; });
+                wfBarsBox.addEventListener('pointercancel', () => { dragging = false; });
+
+                if (window.__detailWfListener) window.removeEventListener('fp:time', window.__detailWfListener);
+                window.__detailWfListener = function(ev) {
+                    const d = ev.detail || {};
+                    if (String(d.songId || '') !== songId) {
+                        paintDetailWaveform(0);
+                        if (wfTimeEl) wfTimeEl.textContent = origDurText;
+                        return;
+                    }
+                    const a = window.FP.getGlobalAudio();
+                    if (a && a.duration > 0) {
+                        paintDetailWaveform((d.currentTime || 0) / a.duration);
+                        if (wfTimeEl) wfTimeEl.textContent = `${_fmt(d.currentTime)} / ${_fmt(a.duration)}`;
+                    }
+                };
+                window.addEventListener('fp:time', window.__detailWfListener);
+
+                // Sincronizar estado inicial si esta obra ya estaba sonando al entrar via PJAX
+                const curA = window.FP.getGlobalAudio();
+                if (String(window.FP.songId || '') === songId && curA && curA.duration > 0) {
+                    paintDetailWaveform(curA.currentTime / curA.duration);
+                    if (wfTimeEl) wfTimeEl.textContent = `${_fmt(curA.currentTime)} / ${_fmt(curA.duration)}`;
+                }
+            }
+        })();
+        </script>
+
+        {% if obra.tags %}
             <h4>Listas de Reproducción</h4>
             <div class="tags-container">
-                {% if processed_tags %}
-                    {% for item in processed_tags %}
-                        <a href="{{ url_for('ver_tag', tag_name=item.tag_name) }}" class="tag-link {% if item.is_root %}tag-link-todas{% endif %}">{{ item.label }}</a>
-                    {% endfor %}
-                {% else %}
-                    {% for tag in obra.tags %}
-                        {% set parts = tag.split(':', 1) %}
-                        {% if parts|length > 1 %}
-                            {% set categoria = parts[0] | trim %}
-                            {% set sub_etiqueta = parts[1] | trim %}
-                            <a href="{{ url_for('ver_tag', tag_name=categoria) }}" class="tag-link tag-link-todas">{{ categoria }}</a>
-                            <a href="{{ url_for('ver_tag', tag_name=tag) }}" class="tag-link">{{ sub_etiqueta }}</a>
-                        {% else %}
-                            <a href="{{ url_for('ver_tag', tag_name=tag) }}" class="tag-link">{{ tag }}</a>
-                        {% endif %}
-                    {% endfor %}
-                {% endif %}
+                {% for item in processed_tags %}
+                    <a href="{{ url_for('ver_tag', tag_name=item.tag_name) }}" class="tag-link {% if item.is_root %}tag-link-todas{% endif %}">{{ item.label }}</a>
+                {% endfor %}
             </div>
         {% endif %}
 
         <div class="comentarios-seccion">
             <h4>Comentarios</h4>
             <form action="{{ url_for('add_comment', comp_id=obra.id) }}" method="post" class="comentario-form">
-                <input type="text" name="autor" placeholder="Tu nombre" required>
-                <textarea name="contenido" rows="4" placeholder="Escribe tu comentario..." required></textarea>
+                <input type="text" name="website" style="display:none" tabindex="-1" autocomplete="off">
+                {% for k, v in url_params.items() %}
+                    <input type="hidden" name="{{ k }}" value="{{ v }}">
+                {% endfor %}
+                <input type="text" name="autor" placeholder="Tu nombre" maxlength="80" required>
+                <textarea name="contenido" rows="4" placeholder="Escribe tu comentario..." maxlength="2000" required></textarea>
                 <button type="submit">Enviar Comentario</button>
             </form>
             <div class="lista-comentarios">
@@ -749,7 +1894,7 @@
                     <div class="comentario">
                         <div class="comentario-header">
                             <p><strong>{{ comentario.autor }}</strong> <span class="fecha-comentario">{{ comentario.fecha_creacion.strftime('%d-%m-%Y') }}</span></p>
-                            
+
                             {% if session.logged_in %}
                                 <form method="post" action="{{ url_for('delete_comment', comment_id=comentario.id) }}" onsubmit="return confirm('¿Estás seguro de que quieres borrar este comentario?');">
                                     <button type="submit" class="btn-borrar-comentario">Borrar</button>
@@ -759,7 +1904,7 @@
                         <p class="comentario-contenido">{{ comentario.contenido }}</p>
                     </div>
                 {% else %}
-                    <p>Aún no hay comentarios. ¡Sé el primero!</p>
+                    <p class="no-comments-msg">Aún no hay comentarios. ¡Sé el primero!</p>
                 {% endfor %}
             </div>
         </div>

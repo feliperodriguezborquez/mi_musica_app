@@ -1,60 +1,152 @@
 {% extends "base.html" %}
+{% block title %}Listas de Reproducción — Mis Canciones{% endblock %}
 
 {% block content %}
-    <div class="container">
-        <h2>Listas de Reproducción</h2>
-
-        {% if hierarchical_tags %}
-            {% for categoria, sub_items in hierarchical_tags.items() %}
-                <div class="seccion-lista">
-                    <h3>{{ categoria }}</h3>
-                    <div class="tags-container">
-                        <a href="{{ url_for('ver_tag', tag_name=categoria) }}" class="tag-link tag-link-todas">Ver todas</a>
-                        
-                        {# Solo mostramos el separador si hay sub-etiquetas en la fila superior #}
-                        {% set ns = namespace(has_top=false) %}
-                        {% for item in sub_items %}
-                            {% if not item.children %}
-                                {% set ns.has_top = true %}
-                            {% endif %}
-                        {% endfor %}
-                        {% if ns.has_top %}
-                            <span class="tag-separator">|</span>
-                        {% endif %}
-
-                        {% for item in sub_items %}
-                            {% if not item.children %}
-                                <a href="{{ url_for('ver_tag', tag_name=item.full_tag) }}" class="tag-link">{{ item.name }}</a>
-                            {% endif %}
-                        {% endfor %}
-                    </div>
-
-                    {# Si alguna sub-etiqueta tiene sub-subetiquetas (hijos), las mostramos abajo como clickeables #}
-                    {% for item in sub_items %}
-                        {% if item.children %}
-                            <div class="sub-tags-container" style="margin-top: 8px; margin-left: 18px; display: flex; align-items: center; flex-wrap: wrap; gap: 6px;">
-                                <span style="color: var(--color-texto-secundario); font-size: 0.88em; font-weight: 600;">↳</span>
-                                <a href="{{ url_for('ver_tag', tag_name=item.full_tag) }}" class="tag-link tag-link-parent" style="font-size: 0.85em; padding: 4px 12px;">{{ item.name }}</a>
-                                <span style="color: var(--color-texto-secundario); font-size: 0.88em; font-weight: 600;">:</span>
-                                {% for child in item.children %}
-                                    <a href="{{ url_for('ver_tag', tag_name=child.full_tag) }}" class="tag-link tag-link-sub" style="font-size: 0.82em; padding: 4px 10px;">{{ child.name }}</a>
-                                {% endfor %}
-                            </div>
-                        {% endif %}
-                    {% endfor %}
-                </div>
-            {% endfor %}
-        {% endif %}
-
-        {% if simple_tags %}
-            <div class="seccion-lista">
-                <h3>Más</h3>
-                <div class="tags-container">
-                    {% for tag in simple_tags %}
-                        <a href="{{ url_for('ver_tag', tag_name=tag) }}" class="tag-link">{{ tag }}</a>
-                    {% endfor %}
-                </div>
-            </div>
+    <div class="listas-page-header">
+        <div class="listas-page-header-text">
+            <h2>Listas de Reproducción</h2>
+            <p class="listas-subtitle">
+                Explora las {{ total_obras }} obras organizadas por tiempos litúrgicos, momentos de la Santa Misa, libros bíblicos y devociones{% if catalog_stats and catalog_stats.playable_count %} · <strong>{{ catalog_stats.playable_count }} grabaciones</strong>{% if catalog_stats.total_duration %} ({{ catalog_stats.total_duration }}){% endif %}{% endif %}.
+            </p>
+        </div>
+        {% if FEATURES.get('playlist_play_all', True) and catalog_stats and catalog_stats.playable_count %}
+        <div class="listas-global-actions">
+            <button type="button"
+                    class="btn-playlist-hero js-play-playlist"
+                    data-playlist-ctx="todos"
+                    data-playlist-title="Catálogo completo"
+                    title="Reproducir todas las grabaciones del catálogo">
+                <svg class="ico" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" ><path d="M8 5v14l11-7z" fill="currentColor"/></svg> Reproducir todo
+            </button>
+            <button type="button"
+                    class="btn-playlist-hero btn-playlist-secondary js-play-playlist"
+                    data-playlist-ctx="todos"
+                    data-playlist-title="Catálogo completo"
+                    data-shuffle="1"
+                    title="Escuchar todo el catálogo en orden aleatorio">
+                <svg class="ico" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" ><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></g></svg> Aleatorio
+            </button>
+        </div>
         {% endif %}
     </div>
+
+    {% macro render_tag_chip(tag_full, label, count_val=0, extra_class='') -%}
+        {% set can_play = FEATURES.get('playlist_play_all', True) and tag_playable_counts and tag_playable_counts.get(tag_full, 0) > 0 %}
+        {% if can_play %}
+            <span class="tag-pill-combo {{ extra_class }}">
+                <button type="button"
+                        class="tag-inline-play js-play-playlist"
+                        data-playlist-tag="{{ tag_full }}"
+                        data-playlist-title="{{ label }}"
+                        title="Reproducir «{{ label }}» ({{ tag_playable_counts.get(tag_full) }} con audio)"
+                        aria-label="Reproducir lista {{ label }}">▶</button>
+                <a href="{{ url_for('ver_tag', tag_name=tag_full) }}" class="tag-link {{ extra_class }}">
+                    {{ label }}
+                    {% if count_val %}<span class="tag-count-pill">{{ count_val }}</span>{% endif %}
+                </a>
+            </span>
+        {% else %}
+            <a href="{{ url_for('ver_tag', tag_name=tag_full) }}" class="tag-link {{ extra_class }}">
+                {{ label }}
+                {% if count_val %}<span class="tag-count-pill">{{ count_val }}</span>{% endif %}
+            </a>
+        {% endif %}
+    {%- endmacro %}
+
+    {% if hierarchical_tags %}
+        {% for categoria, sub_items in hierarchical_tags.items() %}
+            {% set cat_playable = tag_playable_counts.get(categoria, 0) if tag_playable_counts else 0 %}
+            <div class="seccion-lista">
+                <div class="seccion-lista-header">
+                    <div class="seccion-lista-title-group">
+                        <h3>{{ categoria }}</h3>
+                        {% if tag_counts and tag_counts.get(categoria) %}
+                            <span class="seccion-count">{{ tag_counts.get(categoria) }} {{ 'obra' if tag_counts.get(categoria) == 1 else 'obras' }}</span>
+                        {% endif %}
+                    </div>
+                    {% if FEATURES.get('playlist_play_all', True) and cat_playable > 0 %}
+                    <div class="seccion-play-actions">
+                        <button type="button"
+                                class="btn-seccion-play js-play-playlist"
+                                data-playlist-tag="{{ categoria }}"
+                                data-playlist-title="{{ categoria }}"
+                                title="Reproducir lista completa «{{ categoria }}» ({{ cat_playable }} con audio)">
+                            ▶ Escuchar
+                        </button>
+                        <button type="button"
+                                class="btn-seccion-icon js-play-playlist"
+                                data-playlist-tag="{{ categoria }}"
+                                data-playlist-title="{{ categoria }}"
+                                data-shuffle="1"
+                                title="Reproducir «{{ categoria }}» en orden aleatorio"
+                                aria-label="Aleatorio {{ categoria }}">
+                            <svg class="ico" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></g></svg>
+                        </button>
+                        <button type="button"
+                                class="btn-seccion-icon js-play-playlist"
+                                data-playlist-tag="{{ categoria }}"
+                                data-playlist-title="{{ categoria }}"
+                                data-append="1"
+                                title="Añadir «{{ categoria }}» al final de la cola"
+                                aria-label="Añadir {{ categoria }} a la cola">
+                            + Cola
+                        </button>
+                    </div>
+                    {% endif %}
+                </div>
+                <div class="tags-container">
+                    <a href="{{ url_for('ver_tag', tag_name=categoria) }}" class="tag-link tag-link-todas">
+                        Ver todas
+                        {% if tag_counts and tag_counts.get(categoria) %}
+                            <span class="tag-count-pill">{{ tag_counts.get(categoria) }}</span>
+                        {% endif %}
+                    </a>
+
+                    {% set ns = namespace(has_top=false) %}
+                    {% for item in sub_items %}
+                        {% if not item.children %}
+                            {% set ns.has_top = true %}
+                        {% endif %}
+                    {% endfor %}
+                    {% if ns.has_top %}
+                        <span class="tag-separator">|</span>
+                    {% endif %}
+
+                    {% for item in sub_items %}
+                        {% if not item.children %}
+                            {{ render_tag_chip(item.full_tag, item.name, item.count) }}
+                        {% endif %}
+                    {% endfor %}
+                </div>
+
+                {% for item in sub_items %}
+                    {% if item.children %}
+                        <div class="sub-tags-container">
+                            <span class="sub-tags-arrow">↳</span>
+                            {{ render_tag_chip(item.full_tag, item.name, item.count, 'tag-link-parent') }}
+                            <span class="sub-tags-colon">:</span>
+                            {% for child in item.children %}
+                                {{ render_tag_chip(child.full_tag, child.name, child.count, 'tag-link-sub') }}
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                {% endfor %}
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    {% if simple_tags %}
+        <div class="seccion-lista">
+            <div class="seccion-lista-header">
+                <div class="seccion-lista-title-group">
+                    <h3>Otras Temáticas y Devociones</h3>
+                </div>
+            </div>
+            <div class="tags-container">
+                {% for tag in simple_tags %}
+                    {{ render_tag_chip(tag, tag, tag_counts.get(tag, 0) if tag_counts else 0) }}
+                {% endfor %}
+            </div>
+        </div>
+    {% endif %}
 {% endblock %}

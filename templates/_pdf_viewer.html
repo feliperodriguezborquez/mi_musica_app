@@ -1,16 +1,85 @@
 {% if obra.letras_acordes %}
-    <h4>{% if obra.tipo_pdf == 'partitura' %}Partitura (PDF){% else %}Letras y Acordes{% endif %}</h4>
-    <div class="pdf-viewer-container" data-pdf-url="{{ url_for('static', filename=obra.letras_acordes) }}">
+    {% set is_guitar_sheet = (obra.tipo_pdf != 'partitura') and FEATURES.get('guitar_chord_transposer', True) %}
+    <div class="sheet-section-header">
+        <h4>{% if obra.tipo_pdf == 'partitura' %}Partitura (PDF){% else %}Letras y Acordes{% endif %}</h4>
+        {% if is_guitar_sheet %}
+        <div class="sheet-mode-tabs" role="tablist" aria-label="Modo de visualización de letras y acordes">
+            <button type="button" class="sheet-mode-tab active" data-sheet-mode="pdf" role="tab" aria-selected="true">
+                📄 Hoja PDF Original
+            </button>
+            <button type="button" class="sheet-mode-tab" data-sheet-mode="interactive" id="open-chord-transposer-tab" role="tab" aria-selected="false">
+                🎸 Transponer / Cejillo
+            </button>
+        </div>
+        {% endif %}
+    </div>
+
+    {% if is_guitar_sheet %}
+    <!-- Cancionero Interactivo de Letras, Acordes, Notación (Do/C) y Cejillo -->
+    <div id="interactive-chords-panel" class="interactive-chords-panel hidden" data-acordes-url="{{ url_for('api_acordes_guitarra', slug=obra.slug) }}">
+        <div class="chord-toolbar">
+            <div class="chord-toolbar-group">
+                <span class="chord-toolbar-label">Tono</span>
+                <div class="chord-stepper">
+                    <button type="button" class="chord-step-btn" id="chord-semi-down" title="Bajar 1 semitono" aria-label="Bajar 1 semitono">♭ −</button>
+                    <span class="chord-semi-badge" id="chord-semi-badge">Original</span>
+                    <button type="button" class="chord-step-btn" id="chord-semi-up" title="Subir 1 semitono" aria-label="Subir 1 semitono">+ ♯</button>
+                </div>
+                <button type="button" class="chord-reset-pill hidden" id="chord-semi-reset" title="Restablecer tono y cejillo">↺ Original</button>
+            </div>
+
+            <div class="chord-toolbar-group">
+                <span class="chord-toolbar-label">Cejillo</span>
+                <select id="chord-capo-select" class="chord-capo-select" aria-label="Seleccionar espacio de cejillo">
+                    <option value="0">Sin cejillo</option>
+                    <option value="1">1.er espacio</option>
+                    <option value="2">2.º espacio</option>
+                    <option value="3">3.er espacio</option>
+                    <option value="4">4.º espacio</option>
+                    <option value="5">5.º espacio</option>
+                    <option value="6">6.º espacio</option>
+                    <option value="7">7.º espacio</option>
+                </select>
+                <button type="button" id="capo-quick-chip" class="capo-quick-chip hidden" title="Aplicar cejillo recomendado para posturas abiertas"></button>
+            </div>
+
+            <div class="chord-toolbar-group">
+                <div class="notation-segmented" role="group" aria-label="Sistema de cifrado">
+                    <button type="button" class="notation-btn active" data-notation="es">Do Re Mi</button>
+                    <button type="button" class="notation-btn" data-notation="en">C D E</button>
+                </div>
+                <div class="chord-zoom-pair">
+                    <button type="button" class="chord-icon-btn" id="chord-font-down" title="Reducir tamaño de texto">A−</button>
+                    <button type="button" class="chord-icon-btn" id="chord-font-up" title="Aumentar tamaño de texto">A+</button>
+                </div>
+                <button type="button" class="chord-icon-btn" id="chord-copy-btn" title="Copiar letra y acordes en este tono">📋 Copiar</button>
+            </div>
+        </div>
+
+        <div id="chord-orig-capo-note" class="chord-orig-capo-note hidden"></div>
+
+        <div id="chord-sheet-body" class="chord-sheet-body">
+            <p class="osmd-loading-msg">Preparando hoja interactiva…</p>
+        </div>
+
+        <div id="chord-reflexion-box" class="chord-reflexion-box hidden">
+            <strong>Reflexión del autor</strong>
+            <p id="chord-reflexion-text"></p>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="pdf-viewer-container" id="pdf-viewer-box" data-pdf-url="{{ url_for('static', filename=obra.letras_acordes) }}">
         <div class="pdf-controls">
             <div class="pdf-controls-group">
-                <button class="pdf-btn pdf-prev-btn" title="Página anterior">◀ Anterior</button>
+                <button type="button" class="pdf-btn pdf-prev-btn" title="Página anterior">◀ Anterior</button>
                 <span class="pdf-page-num">Página <span class="pdf-current-page">1</span> de <span class="pdf-total-pages">1</span></span>
-                <button class="pdf-btn pdf-next-btn" title="Página siguiente">Siguiente ▶</button>
+                <button type="button" class="pdf-btn pdf-next-btn" title="Página siguiente">Siguiente ▶</button>
             </div>
             <div class="pdf-controls-group pdf-zoom-group">
-                <button class="pdf-btn pdf-zoom-btn pdf-zoom-out" title="Alejar">-</button>
-                <button class="pdf-btn pdf-zoom-btn pdf-zoom-reset" title="Restablecer Zoom"><span class="pdf-zoom-val">100%</span></button>
-                <button class="pdf-btn pdf-zoom-btn pdf-zoom-in" title="Acercar">+</button>
+                <button type="button" class="pdf-btn pdf-zoom-btn pdf-zoom-out" title="Alejar">−</button>
+                <button type="button" class="pdf-btn pdf-zoom-btn pdf-zoom-reset" title="Restablecer Zoom"><span class="pdf-zoom-val">100%</span></button>
+                <button type="button" class="pdf-btn pdf-zoom-btn pdf-zoom-in" title="Acercar">+</button>
             </div>
             <div class="pdf-controls-group">
                 <a href="{{ url_for('static', filename=obra.letras_acordes) }}" target="_blank" download class="pdf-btn pdf-open-btn" title="Descargar PDF">📥 Descargar</a>
@@ -20,14 +89,13 @@
             <canvas class="pdf-render-canvas"></canvas>
         </div>
     </div>
+
     <script>
         (function() {
-            const scriptEl = document.currentScript;
-            const container = scriptEl ? scriptEl.closest('.pdf-viewer-container') || document.querySelector('.pdf-viewer-container') : document.querySelector('.pdf-viewer-container');
+            const container = document.getElementById('pdf-viewer-box') || document.querySelector('.pdf-viewer-container');
             if (!container) return;
-            const rawUrl = container.dataset.pdfUrl;
-            if (!rawUrl) return;
-            const url = rawUrl;
+            const url = container.dataset.pdfUrl;
+            if (!url) return;
 
             const canvas = container.querySelector('.pdf-render-canvas');
             if (!canvas) return;
@@ -41,6 +109,7 @@
             }
 
             function renderPage(num) {
+                if (!pdfDoc) return;
                 pageRendering = true;
                 if (currentRenderTask) {
                     try { currentRenderTask.cancel(); } catch(e) {}
@@ -50,12 +119,11 @@
                     const containerWidth = parentWidth > 50 ? (parentWidth - 32) : Math.min(950, window.innerWidth - 40);
                     const unscaled = page.getViewport({ scale: 1.0 });
                     const baseScale = (containerWidth / unscaled.width) * pdfZoomFactor;
-                    
-                    // Renderizado en Ultra Alta Definición (3.0x a 4.0x DPR real)
-                    const dpr = Math.max(window.devicePixelRatio || 1, 3.0);
+
+                    const dpr = Math.min(2.0, Math.max(window.devicePixelRatio || 1, 1.5));
                     const displayViewport = page.getViewport({ scale: baseScale });
                     const renderViewport = page.getViewport({ scale: baseScale * dpr });
-                    
+
                     canvas.width = Math.round(renderViewport.width);
                     canvas.height = Math.round(renderViewport.height);
                     canvas.style.width = '100%';
@@ -75,61 +143,449 @@
                             pageNumPending = null;
                         }
                     }).catch(err => {
-                        if (err && err.name !== 'RenderingCancelledException') {
-                            console.warn("Render task error:", err);
-                        }
+                        if (err && err.name !== 'RenderingCancelledException') console.warn("Render task error:", err);
                     });
-                }).catch(err => {
-                    console.warn("getPage error:", err);
-                });
+                }).catch(err => console.warn("getPage error:", err));
+
                 const curEl = container.querySelector('.pdf-current-page');
                 if (curEl) curEl.textContent = num;
                 updateZoomDisplay();
             }
 
-            if (typeof pdfjsLib !== 'undefined') {
-                try {
-                    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
-                } catch(e){}
+            let pdfLoadStarted = false;
 
-                pdfjsLib.getDocument(url).promise.then(doc => {
-                    pdfDoc = doc;
-                    const totEl = container.querySelector('.pdf-total-pages');
-                    if (totEl) totEl.textContent = doc.numPages;
-                    renderPage(pageNum);
+            function ensurePdfLoaded() {
+                if (pdfDoc) {
+                    if (!container.classList.contains('hidden')) renderPage(pageNum);
+                    return;
+                }
+                if (pdfLoadStarted) return;
+                pdfLoadStarted = true;
+
+                const loader = window.ensurePdfJsLib ? window.ensurePdfJsLib() : Promise.resolve();
+                loader.then(() => {
+                    if (typeof pdfjsLib === 'undefined') return;
+                    try {
+                        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+                    } catch(e){}
+
+                    pdfjsLib.getDocument(url).promise.then(doc => {
+                        pdfDoc = doc;
+                        const totEl = container.querySelector('.pdf-total-pages');
+                        if (totEl) totEl.textContent = doc.numPages;
+                        renderPage(pageNum);
+                    }).catch(err => console.warn("PDF.js getDocument error:", err));
                 }).catch(err => {
-                    console.warn("PDF.js getDocument error:", err);
+                    pdfLoadStarted = false;
+                    console.warn("Error cargando librería PDF.js:", err);
                 });
+            }
 
-                const prevBtn = container.querySelector('.pdf-prev-btn');
-                const nextBtn = container.querySelector('.pdf-next-btn');
-                const zoomInBtn = container.querySelector('.pdf-zoom-in');
-                const zoomOutBtn = container.querySelector('.pdf-zoom-out');
-                const zoomResetBtn = container.querySelector('.pdf-zoom-reset');
+            window.__rerenderActivePdf = function() {
+                ensurePdfLoaded();
+            };
 
-                if (prevBtn) prevBtn.addEventListener('click', () => {
+            if (container.offsetParent !== null) {
+                ensurePdfLoaded();
+            }
+
+            if (true) {
+
+                container.querySelector('.pdf-prev-btn')?.addEventListener('click', () => {
                     if (pageNum <= 1) return;
                     pageNum--;
                     if (pageRendering) pageNumPending = pageNum; else renderPage(pageNum);
                 });
-                if (nextBtn) nextBtn.addEventListener('click', () => {
+                container.querySelector('.pdf-next-btn')?.addEventListener('click', () => {
                     if (pdfDoc && pageNum >= pdfDoc.numPages) return;
                     pageNum++;
                     if (pageRendering) pageNumPending = pageNum; else renderPage(pageNum);
                 });
-                if (zoomInBtn) zoomInBtn.addEventListener('click', () => {
+                container.querySelector('.pdf-zoom-in')?.addEventListener('click', () => {
                     pdfZoomFactor = Math.min(2.5, +(pdfZoomFactor + 0.15).toFixed(2));
                     renderPage(pageNum);
                 });
-                if (zoomOutBtn) zoomOutBtn.addEventListener('click', () => {
+                container.querySelector('.pdf-zoom-out')?.addEventListener('click', () => {
                     pdfZoomFactor = Math.max(0.5, +(pdfZoomFactor - 0.15).toFixed(2));
                     renderPage(pageNum);
                 });
-                if (zoomResetBtn) zoomResetBtn.addEventListener('click', () => {
+                container.querySelector('.pdf-zoom-reset')?.addEventListener('click', () => {
                     pdfZoomFactor = 1.0;
                     renderPage(pageNum);
                 });
             }
+
+            // ====== Motor Interactivo de Acordes (2 Columnas, Enarmonía Limpia y Cejillo) ======
+            const chordPanel = document.getElementById('interactive-chords-panel');
+            const modeTabs = document.querySelectorAll('.sheet-mode-tab');
+            if (!chordPanel || modeTabs.length === 0) return;
+
+            let rawSheet = null;
+            let semitones = 0;
+            let capoFret = 0;
+            let suggestedCapo = 0;
+            let baseKeyInfo = null; // { pc, isMin }
+            let notation = 'es';
+            let fontRem = 0.98;
+
+            const ROOT_TO_PC = {
+                'do': 0, 'c': 0, 're': 2, 'd': 2, 'mi': 4, 'e': 4,
+                'fa': 5, 'f': 5, 'sol': 7, 'g': 7, 'la': 9, 'a': 9, 'si': 11, 'b': 11
+            };
+            // Tablas puras de sostenidos vs bemoles (evita errores enarmónicos como Fa#/sib en Mi mayor)
+            const NAMES_ES_SHARP = ['Do', 'Do#', 'Re', 'Re#', 'Mi', 'Fa', 'Fa#', 'Sol', 'Sol#', 'La', 'La#', 'Si'];
+            const NAMES_ES_FLAT  = ['Do', 'Reb', 'Re', 'Mib', 'Mi', 'Fa', 'Solb', 'Sol', 'Lab', 'La', 'Sib', 'Si'];
+            const NAMES_EN_SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+            const NAMES_EN_FLAT  = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+
+            // Tonalidades mayores que usan bemoles en su armadura: Fa(5), Sib(10), Mib(3), Lab(8), Reb(1), Solb(6 opcional)
+            const FLAT_MAJOR_TONICS = new Set([1, 3, 5, 8, 10]);
+
+            const OPEN_FRIENDLY_MAJ = new Set([0, 2, 4, 7, 9]); // C, D, E, G, A
+            const OPEN_FRIENDLY_MIN = new Set([2, 4, 9]);       // Dm, Em, Am
+
+            const CHORD_RE = /(^|[\s(\[{|])(Do|Re|Mi|Fa|Sol|La|Si|do|re|mi|fa|sol|la|si|[A-G])(#|b|♯|♭)?(m(?!aj)|min)?([A-Za-z0-9#b♯♭+°ø]*)(\/(?:Do|Re|Mi|Fa|Sol|La|Si|do|re|mi|fa|sol|la|si|[A-G])(?:#|b|♯|♭)?)?/g;
+
+            function parseSingleNote(noteStr) {
+                const m = noteStr.match(/^(Do|Re|Mi|Fa|Sol|La|Si|do|re|mi|fa|sol|la|si|[A-G])(#|b|♯|♭)?$/);
+                if (!m) return null;
+                let pc = ROOT_TO_PC[m[1].toLowerCase()];
+                if (pc === undefined) return null;
+                const acc = m[2] || '';
+                if (acc === '#' || acc === '♯') pc = (pc + 1) % 12;
+                else if (acc === 'b' || acc === '♭') pc = (pc + 11) % 12;
+                const wasLowerEs = /^[a-z]/.test(m[1]);
+                return { pc, wasLowerEs, hasExplicitFlat: (acc === 'b' || acc === '♭'), hasExplicitSharp: (acc === '#' || acc === '♯') };
+            }
+
+            function shouldUseFlats(netShift) {
+                if (baseKeyInfo) {
+                    const relMajorPc = ((baseKeyInfo.pc + (baseKeyInfo.isMin ? 3 : 0) + netShift) % 12 + 12) % 12;
+                    return FLAT_MAJOR_TONICS.has(relMajorPc);
+                }
+                return [1, 3, 5, 8, 10].includes(((netShift % 12) + 12) % 12);
+            }
+
+            function formatPc(pc, isBass, useFlat) {
+                const mod = ((pc % 12) + 12) % 12;
+                const table = notation === 'en'
+                    ? (useFlat ? NAMES_EN_FLAT : NAMES_EN_SHARP)
+                    : (useFlat ? NAMES_ES_FLAT : NAMES_ES_SHARP);
+                const base = table[mod];
+                return (isBass && notation === 'es') ? base.toLowerCase() : base;
+            }
+
+            function extractBaseChords(sheet, shiftSemis) {
+                const list = [];
+                if (!sheet || !sheet.lines) return list;
+                sheet.lines.forEach(ln => {
+                    if (ln.type !== 'chords') return;
+                    ln.text.replace(CHORD_RE, (full, _pre, root, acc, minTok) => {
+                        const parsed = parseSingleNote(root + (acc || ''));
+                        if (parsed) {
+                            const isMin = Boolean(minTok) || parsed.wasLowerEs;
+                            list.push({ pc: ((parsed.pc + shiftSemis) % 12 + 12) % 12, isMin });
+                        }
+                        return full;
+                    });
+                });
+                return list;
+            }
+
+            function detectBaseKey(sheet) {
+                const chords = extractBaseChords(sheet, 0);
+                if (chords.length === 0) return null;
+                // El último acorde de la hoja suele ser la tónica real; si coincide o es relativo del primero, es muy confiable
+                const last = chords[chords.length - 1];
+                const first = chords[0];
+                return last || first;
+            }
+
+            function computeBestCapo(soundingSemis) {
+                const soundingChords = extractBaseChords(rawSheet, soundingSemis);
+                if (soundingChords.length === 0) return null;
+
+                const scoreChords = (chords) => {
+                    let hits = 0;
+                    chords.forEach(c => {
+                        if (c.isMin ? OPEN_FRIENDLY_MIN.has(c.pc) : OPEN_FRIENDLY_MAJ.has(c.pc)) hits++;
+                    });
+                    return hits / chords.length;
+                };
+
+                let bestFret = 0;
+                let bestScore = scoreChords(soundingChords);
+                for (let fret = 1; fret <= 7; fret++) {
+                    const shaped = soundingChords.map(c => ({ pc: (c.pc - fret + 12) % 12, isMin: c.isMin }));
+                    const sc = scoreChords(shaped) - (fret * 0.012);
+                    if (sc > bestScore + 0.16) {
+                        bestScore = sc;
+                        bestFret = fret;
+                    }
+                }
+                if (bestFret === 0) return null;
+                const keyRef = baseKeyInfo || soundingChords[0];
+                const shapedPc = ((keyRef.pc + soundingSemis - bestFret) % 12 + 12) % 12;
+                const shapeName = formatPc(shapedPc, false, false) + (keyRef.isMin ? 'm' : '');
+                return { fret: bestFret, shapeName };
+            }
+
+            function transposeChordTokens(lineText, netShift) {
+                const keyFlats = shouldUseFlats(netShift);
+                return lineText.replace(CHORD_RE, (full, pre, root, acc, minTok, ext, slashPart) => {
+                    const parsed = parseSingleNote(root + (acc || ''));
+                    if (!parsed) return full;
+                    const isMinor = Boolean(minTok) || parsed.wasLowerEs;
+                    const newPc = ((parsed.pc + netShift) % 12 + 12) % 12;
+                    const localFlat = netShift === 0
+                        ? (parsed.hasExplicitFlat ? true : (parsed.hasExplicitSharp ? false : keyFlats))
+                        : keyFlats;
+                    let out = formatPc(newPc, false, localFlat);
+                    if (isMinor) out += 'm';
+                    if (ext) out += ext;
+                    if (slashPart && slashPart.startsWith('/')) {
+                        const bassParsed = parseSingleNote(slashPart.slice(1));
+                        if (bassParsed) {
+                            const newBassPc = ((bassParsed.pc + netShift) % 12 + 12) % 12;
+                            const bassFlat = netShift === 0
+                                ? (bassParsed.hasExplicitFlat ? true : (bassParsed.hasExplicitSharp ? false : localFlat))
+                                : localFlat;
+                            out += '/' + formatPc(newBassPc, true, bassFlat);
+                        } else {
+                            out += slashPart;
+                        }
+                    }
+                    return pre + out;
+                });
+            }
+
+            function buildColumnDOM(colLines, netShift) {
+                const colEl = document.createElement('div');
+                colEl.className = 'cs-column';
+                let stanza = document.createElement('div');
+                stanza.className = 'cs-stanza';
+
+                const flushStanza = () => {
+                    if (stanza.children.length > 0) {
+                        colEl.appendChild(stanza);
+                        stanza = document.createElement('div');
+                        stanza.className = 'cs-stanza';
+                    }
+                };
+
+                for (let i = 0; i < colLines.length; i++) {
+                    const ln = colLines[i];
+                    if (ln.type === 'blank') {
+                        flushStanza();
+                        continue;
+                    }
+                    if (ln.type === 'section') {
+                        const sec = document.createElement('div');
+                        sec.className = 'cs-section';
+                        sec.textContent = ln.text;
+                        stanza.appendChild(sec);
+                        continue;
+                    }
+                    if (ln.type === 'chords') {
+                        const nextLn = colLines[i + 1];
+                        const transposed = transposeChordTokens(ln.text, netShift);
+                        if (nextLn && nextLn.type === 'lyric') {
+                            // Par acoplado Acordes + Verso
+                            const pair = document.createElement('div');
+                            pair.className = 'cs-pair';
+                            const chRow = document.createElement('div');
+                            chRow.className = 'cs-chord-row';
+                            transposed.trim().split(/\s+/).forEach(tok => {
+                                const pill = document.createElement('span');
+                                pill.className = /^[xX]\d+$/.test(tok) ? 'cs-repeat-tok' : 'cs-chord-tok';
+                                pill.textContent = tok;
+                                chRow.appendChild(pill);
+                            });
+                            const lyRow = document.createElement('div');
+                            lyRow.className = 'cs-lyric';
+                            lyRow.textContent = nextLn.text;
+                            pair.appendChild(chRow);
+                            pair.appendChild(lyRow);
+                            stanza.appendChild(pair);
+                            i++; // consumir el verso emparejado
+                        } else {
+                            // Línea instrumental / intro de solo acordes
+                            const chOnly = document.createElement('div');
+                            chOnly.className = 'cs-chord-row cs-chord-only';
+                            transposed.trim().split(/\s+/).forEach(tok => {
+                                const pill = document.createElement('span');
+                                pill.className = /^[xX]\d+$/.test(tok) ? 'cs-repeat-tok' : 'cs-chord-tok';
+                                pill.textContent = tok;
+                                chOnly.appendChild(pill);
+                            });
+                            stanza.appendChild(chOnly);
+                        }
+                        continue;
+                    }
+                    const ly = document.createElement('div');
+                    ly.className = 'cs-lyric';
+                    ly.textContent = ln.text;
+                    stanza.appendChild(ly);
+                }
+                flushStanza();
+                return colEl;
+            }
+
+            function renderChordSheet() {
+                const body = document.getElementById('chord-sheet-body');
+                const badge = document.getElementById('chord-semi-badge');
+                const resetBtn = document.getElementById('chord-semi-reset');
+                const capoSelect = document.getElementById('chord-capo-select');
+                const capoChip = document.getElementById('capo-quick-chip');
+                const origCapoNote = document.getElementById('chord-orig-capo-note');
+                if (!rawSheet || !body) return;
+
+                // Mostrar tonalidad real detectada (ej. "Do" o "Do → Mi (+4)")
+                if (badge) {
+                    if (baseKeyInfo) {
+                        const origName = formatPc(baseKeyInfo.pc, false, shouldUseFlats(0)) + (baseKeyInfo.isMin ? 'm' : '');
+                        if (semitones === 0) {
+                            badge.textContent = `${origName} (Original)`;
+                        } else {
+                            const newPc = ((baseKeyInfo.pc + semitones) % 12 + 12) % 12;
+                            const newName = formatPc(newPc, false, shouldUseFlats(semitones)) + (baseKeyInfo.isMin ? 'm' : '');
+                            badge.textContent = `${origName} → ${newName} (${semitones > 0 ? '+' : ''}${semitones})`;
+                        }
+                    } else {
+                        badge.textContent = semitones === 0 ? 'Original (0)' : `${semitones > 0 ? '+' : ''}${semitones} st`;
+                    }
+                }
+                if (resetBtn) resetBtn.classList.toggle('hidden', semitones === 0 && capoFret === 0);
+                if (capoSelect) capoSelect.value = String(capoFret);
+
+                // Nota discreta si el PDF original especifica un cejillo de fábrica
+                if (origCapoNote) {
+                    if (rawSheet.orig_capo) {
+                        origCapoNote.textContent = `📌 Nota del PDF original: estas posturas fueron escritas con cejillo en ${rawSheet.orig_capo}.º espacio.`;
+                        origCapoNote.classList.remove('hidden');
+                    } else {
+                        origCapoNote.classList.add('hidden');
+                    }
+                }
+
+                // Sugerencia compacta de cejillo en la misma barra
+                const suggestion = computeBestCapo(semitones);
+                suggestedCapo = suggestion ? suggestion.fret : 0;
+                if (capoChip) {
+                    if (suggestion && capoFret !== suggestion.fret) {
+                        capoChip.textContent = `💡 Sugerido: ${suggestion.fret}.º (${suggestion.shapeName})`;
+                        capoChip.classList.remove('hidden');
+                    } else {
+                        capoChip.classList.add('hidden');
+                    }
+                }
+
+                const netShift = semitones - capoFret;
+                body.style.fontSize = `${fontRem}rem`;
+                body.innerHTML = '';
+
+                const cols = (Array.isArray(rawSheet.columns) && rawSheet.columns.length > 0)
+                    ? rawSheet.columns
+                    : [rawSheet.lines || []];
+                body.classList.toggle('is-two-columns', cols.length === 2);
+                cols.forEach(colLines => body.appendChild(buildColumnDOM(colLines, netShift)));
+
+                const refBox = document.getElementById('chord-reflexion-box');
+                const refTxt = document.getElementById('chord-reflexion-text');
+                if (rawSheet.reflexion && refBox && refTxt) {
+                    refTxt.textContent = rawSheet.reflexion;
+                    refBox.classList.remove('hidden');
+                }
+            }
+
+            async function ensureSheetLoaded() {
+                if (rawSheet) return;
+                try {
+                    const res = await fetch(chordPanel.dataset.acordesUrl);
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    rawSheet = await res.json();
+                    const sampleChords = (rawSheet.lines || []).filter(l => l.type === 'chords').map(l => l.text).join(' ');
+                    if (/\b[A-G](#|b|m|maj|sus|add|\d|\b)/.test(sampleChords) && !/\b(Do|Re|Mi|Fa|Sol|La|Si)\b/i.test(sampleChords)) {
+                        notation = 'en';
+                        document.querySelectorAll('.notation-btn').forEach(b => b.classList.toggle('active', b.dataset.notation === 'en'));
+                    }
+                    baseKeyInfo = detectBaseKey(rawSheet);
+                    renderChordSheet();
+                } catch (e) {
+                    document.getElementById('chord-sheet-body').innerHTML = '<p style="color:#b02a2a;">No se pudieron extraer los acordes automáticamente. Usa la pestaña de Hoja PDF Original.</p>';
+                }
+            }
+
+            modeTabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    const mode = tab.dataset.sheetMode;
+                    modeTabs.forEach(t => {
+                        const active = t === tab;
+                        t.classList.toggle('active', active);
+                        t.setAttribute('aria-selected', String(active));
+                    });
+                    const showInteractive = (mode === 'interactive');
+                    chordPanel.classList.toggle('hidden', !showInteractive);
+                    container.classList.toggle('hidden', showInteractive);
+                    if (showInteractive) ensureSheetLoaded();
+                    else if (pdfDoc) renderPage(pageNum);
+                });
+            });
+
+            document.getElementById('chord-semi-up')?.addEventListener('click', () => {
+                semitones = semitones >= 6 ? -5 : semitones + 1;
+                capoFret = 0;
+                renderChordSheet();
+            });
+            document.getElementById('chord-semi-down')?.addEventListener('click', () => {
+                semitones = semitones <= -6 ? 5 : semitones - 1;
+                capoFret = 0;
+                renderChordSheet();
+            });
+            document.getElementById('chord-semi-reset')?.addEventListener('click', () => {
+                semitones = 0;
+                capoFret = 0;
+                renderChordSheet();
+            });
+            document.getElementById('chord-capo-select')?.addEventListener('change', (e) => {
+                capoFret = parseInt(e.target.value, 10) || 0;
+                renderChordSheet();
+            });
+            document.getElementById('capo-quick-chip')?.addEventListener('click', () => {
+                if (suggestedCapo > 0) {
+                    capoFret = suggestedCapo;
+                    renderChordSheet();
+                }
+            });
+            document.querySelectorAll('.notation-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    notation = btn.dataset.notation;
+                    document.querySelectorAll('.notation-btn').forEach(b => b.classList.toggle('active', b === btn));
+                    renderChordSheet();
+                });
+            });
+            document.getElementById('chord-font-up')?.addEventListener('click', () => {
+                fontRem = Math.min(1.4, +(fontRem + 0.08).toFixed(2));
+                renderChordSheet();
+            });
+            document.getElementById('chord-font-down')?.addEventListener('click', () => {
+                fontRem = Math.max(0.8, +(fontRem - 0.08).toFixed(2));
+                renderChordSheet();
+            });
+            document.getElementById('chord-copy-btn')?.addEventListener('click', async () => {
+                if (!rawSheet) return;
+                const netShift = semitones - capoFret;
+                const header = capoFret > 0 ? `[Cejillo en ${capoFret}.º espacio]\n\n` : '';
+                const linesTxt = (rawSheet.lines || []).map(ln => {
+                    if (ln.type === 'blank') return '';
+                    if (ln.type === 'chords') return transposeChordTokens(ln.text, netShift);
+                    return ln.text;
+                }).join('\n');
+                try {
+                    await navigator.clipboard.writeText(header + linesTxt);
+                    if (window.showAppToast) window.showAppToast('¡Letra y acordes copiados al portapapeles!');
+                } catch (e) {}
+            });
         })();
     </script>
 {% endif %}

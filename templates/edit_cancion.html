@@ -1,37 +1,46 @@
 {% extends "base.html" %}
+{% block title %}{% if is_new %}Nueva Obra{% else %}Editar: {{ cancion.titulo }}{% endif %} — Mis Canciones{% endblock %}
 
 {% block content %}
-    <h2>Editar: {{ cancion.titulo }}</h2>
+    <h2>{% if is_new %}➕ Registrar Nueva Obra{% else %}✏️ Editar: {{ cancion.titulo }}{% endif %}</h2>
 
     <form method="post" class="edit-form">
         <div class="form-group">
-            <label for="titulo">Título</label>
-            <input type="text" id="titulo" name="titulo" value="{{ cancion.titulo }}" required>
+            <label for="titulo">Título *</label>
+            <input type="text" id="titulo" name="titulo" value="{{ cancion.titulo or '' }}" required>
         </div>
 
-        <div class="form-group">
-            <label for="musica">Música</label>
-            <input type="text" id="musica" name="musica" value="{{ cancion.musica or '' }}">
+        <div class="date-group" style="display: flex; gap: 15px; flex-wrap: wrap;">
+            <div class="form-group" style="flex: 1; min-width: 200px;">
+                <label for="musica">Música (Compositor)</label>
+                <input type="text" id="musica" name="musica" value="{{ cancion.musica or '' }}">
+            </div>
+            <div class="form-group" style="flex: 1; min-width: 200px;">
+                <label for="letra">Texto / Cita Bíblica</label>
+                <input type="text" id="letra" name="letra" value="{{ cancion.letra or '' }}">
+            </div>
         </div>
 
-        <div class="form-group">
-            <label for="letra">Letra</label>
-            <input type="text" id="letra" name="letra" value="{{ cancion.letra or '' }}">
+        <div class="date-group" style="display: flex; gap: 15px; flex-wrap: wrap;">
+            <div class="form-group" style="flex: 1; min-width: 200px;">
+                <label for="adaptacion">Adaptación</label>
+                <input type="text" id="adaptacion" name="adaptacion" value="{{ cancion.adaptacion or '' }}">
+            </div>
+            <div class="form-group" style="flex: 1; min-width: 200px;">
+                <label for="arreglo">Arreglo</label>
+                <input type="text" id="arreglo" name="arreglo" value="{{ cancion.arreglo or '' }}">
+            </div>
         </div>
 
-        <div class="form-group">
-            <label for="adaptacion">Adaptación</label>
-            <input type="text" id="adaptacion" name="adaptacion" value="{{ cancion.adaptacion or '' }}">
-        </div>
-
-        <div class="form-group">
-            <label for="arreglo">Arreglo</label>
-            <input type="text" id="arreglo" name="arreglo" value="{{ cancion.arreglo or '' }}">
-        </div>
-        
-        <div class="form-group">
-            <label for="idioma">Idioma</label>
-            <input type="text" id="idioma" name="idioma" value="{{ cancion.idioma or '' }}">
+        <div class="date-group" style="display: flex; gap: 15px; flex-wrap: wrap;">
+            <div class="form-group" style="flex: 1; min-width: 180px;">
+                <label for="idioma">Idioma</label>
+                <input type="text" id="idioma" name="idioma" value="{{ cancion.idioma or '' }}">
+            </div>
+            <div class="form-group" style="flex: 2; min-width: 240px;">
+                <label for="interprete">Intérprete(s)</label>
+                <input type="text" id="interprete" name="interprete" value="{{ cancion.interprete or '' }}">
+            </div>
         </div>
 
         <div class="date-group" style="display: flex; gap: 15px; margin-bottom: 15px;">
@@ -45,13 +54,13 @@
             </div>
             <div class="form-group" style="flex: 1; margin-bottom: 0;">
                 <label for="anio">Año</label>
-                <input type="number" id="anio" name="anio" value="{{ cancion.anio or '' }}">
+                <input type="number" id="anio" name="anio" min="1900" max="2100" value="{{ cancion.anio or '' }}">
             </div>
         </div>
 
         <div class="form-group">
             <label for="descripcion">Descripción</label>
-            <textarea id="descripcion" name="descripcion" rows="5">{{ cancion.descripcion or '' }}</textarea>
+            <textarea id="descripcion" name="descripcion" rows="3">{{ cancion.descripcion or '' }}</textarea>
         </div>
 
         <div class="form-group">
@@ -59,94 +68,113 @@
             <textarea id="letras_lrc" name="letras_lrc" rows="10" style="font-family: monospace; font-size: 0.9rem;" placeholder="[00:25.13] Virgen del Carmen,&#10;[00:30.13] Reina de Chile:">{{ letras_lrc or '' }}</textarea>
         </div>
 
-        <div class="form-group">
-            <label for="audio">Archivo de Audio (ej: media/Santo.mp3)</label>
-            <input type="text" id="audio" name="audio" value="{{ cancion.audio or '' }}">
+        <div class="date-group" style="display: flex; gap: 15px; flex-wrap: wrap;">
+            <div class="form-group" style="flex: 1; min-width: 220px;">
+                <label for="tipo">Modo de Reproducción Principal</label>
+                <select id="tipo" name="tipo">
+                    <option value="local" {% if (cancion.tipo or 'local') == 'local' %}selected{% endif %}>Local (Audio MP3 / Partitura OSMD)</option>
+                    <option value="youtube_selectable" {% if cancion.tipo == 'youtube_selectable' %}selected{% endif %}>YouTube Embebido (Sin MP3 local)</option>
+                </select>
+            </div>
+            <div class="form-group" style="flex: 1; min-width: 220px;">
+                <label for="tipo_pdf">Tipo de Documento PDF</label>
+                <select id="tipo_pdf" name="tipo_pdf">
+                    <option value="partitura" {% if (cancion.tipo_pdf or 'partitura') == 'partitura' %}selected{% endif %}>Partitura (PDF)</option>
+                    <option value="letras_acordes" {% if cancion.tipo_pdf == 'letras_acordes' %}selected{% endif %}>Letras y Acordes (PDF)</option>
+                </select>
+            </div>
         </div>
-        
-        <div class="form-group">
-            <label for="letras_acordes">Letras y Acordes (PDF, ej: media/Santo.pdf)</label>
-            <input type="text" id="letras_acordes" name="letras_acordes" value="{{ cancion.letras_acordes or '' }}">
+
+        <div class="date-group" style="display: flex; gap: 15px; flex-wrap: wrap;">
+            <div class="form-group" style="flex: 1; min-width: 220px;">
+                <label for="audio">Archivo de Audio (ej: media/Santo.mp3)</label>
+                <input type="text" id="audio" name="audio" value="{{ cancion.audio or '' }}">
+            </div>
+            <div class="form-group" style="flex: 1; min-width: 220px;">
+                <label for="letras_acordes">Archivo PDF Principal (ej: media/Santo.pdf)</label>
+                <input type="text" id="letras_acordes" name="letras_acordes" value="{{ cancion.letras_acordes or '' }}">
+            </div>
+        </div>
+
+        <div class="date-group" style="display: flex; gap: 15px; flex-wrap: wrap;">
+            <div class="form-group" style="flex: 1; min-width: 220px;">
+                <label for="partitura">Partitura Interactiva (ej: media/Santo.musicxml)</label>
+                <input type="text" id="partitura" name="partitura" value="{{ cancion.partitura or '' }}">
+            </div>
+            <div class="form-group" style="flex: 1; min-width: 220px;">
+                <label for="midi">Archivo MIDI (ej: media/Santo.mid)</label>
+                <input type="text" id="midi" name="midi" value="{{ cancion.midi or '' }}">
+            </div>
         </div>
 
         <div class="form-group">
-            <label for="partitura">Partitura (MusicXML, ej: media/Santo.musicxml)</label>
-            <input type="text" id="partitura" name="partitura" value="{{ cancion.partitura or '' }}">
+            <label for="youtube_video_embed">YouTube Video Embed (iframe)</label>
+            <textarea id="youtube_video_embed" name="youtube_video_embed" rows="2">{{ cancion.youtube_video_embed or '' }}</textarea>
         </div>
 
         <div class="form-group">
-            <label for="midi">Archivo MIDI (ej: media/Santo.mid)</label>
-            <input type="text" id="midi" name="midi" value="{{ cancion.midi or '' }}">
-        </div>
-
-        <div class="form-group">
-            <label for="interprete">Intérprete (ej: Felipe Rodríguez)</label>
-            <input type="text" id="interprete" name="interprete" value="{{ cancion.interprete or '' }}">
-        </div>
-
-        <div class="form-group">
-            <label for="youtube_video_embed">YouTube Video Embed Code / URL</label>
-            <textarea id="youtube_video_embed" name="youtube_video_embed" rows="3">{{ cancion.youtube_video_embed or '' }}</textarea>
+            <label for="youtube_audio_embed">YouTube Audio / Segundo Arreglo Embed (iframe opcional)</label>
+            <textarea id="youtube_audio_embed" name="youtube_audio_embed" rows="2">{{ cancion.youtube_audio_embed or '' }}</textarea>
         </div>
 
         <div class="form-group">
             <label for="tags">Etiquetas (separadas por comas)</label>
             <input type="text" id="tags" name="tags" value="{{ cancion.tags | join(', ') }}">
-            <div class="tags-selector" style="margin-top: 8px;">
-                <small style="color: #666; display: block; margin-bottom: 4px;">Etiquetas existentes (haz clic para agregar):</small>
-                <div class="available-tags" style="display: flex; flex-wrap: wrap; gap: 6px;">
+            <div class="tags-selector">
+                <small style="color: var(--color-texto-secundario); display: block; margin-bottom: 4px;">Etiquetas existentes (haz clic para agregar):</small>
+                <div class="available-tags">
                     {% for tag in todos_los_tags %}
-                        <span class="tag-badge" onclick="addTag('{{ tag }}')">{{ tag }}</span>
+                        <span class="tag-badge js-add-tag" data-value="{{ tag }}">{{ tag }}</span>
                     {% endfor %}
                 </div>
             </div>
         </div>
 
         <div class="form-group">
-            <label for="categorias">Categorías (separadas por comas)</label>
+            <label for="categorias">Categorías (Composición, Arreglo)</label>
             <input type="text" id="categorias" name="categorias" value="{{ cancion.categorias | join(', ') }}">
-            <div class="tags-selector" style="margin-top: 8px;">
-                <small style="color: #666; display: block; margin-bottom: 4px;">Categorías existentes (haz clic para agregar):</small>
-                <div class="available-tags" style="display: flex; flex-wrap: wrap; gap: 6px;">
+            <div class="tags-selector">
+                <small style="color: var(--color-texto-secundario); display: block; margin-bottom: 4px;">Categorías existentes (haz clic para agregar):</small>
+                <div class="available-tags">
                     {% for cat in todas_las_categorias %}
-                        <span class="tag-badge" onclick="addCategoria('{{ cat }}')">{{ cat }}</span>
+                        <span class="tag-badge js-add-cat" data-value="{{ cat }}">{{ cat }}</span>
                     {% endfor %}
                 </div>
             </div>
         </div>
 
         <div class="form-actions">
-            <button type="submit" class="btn-guardar">Guardar Cambios</button>
-            <a href="{{ url_for('ver_composicion', comp_id=cancion.id) }}" class="btn-cancelar">Cancelar</a>
+            <button type="submit" class="btn-guardar">{% if is_new %}Crear Obra{% else %}Guardar Cambios{% endif %}</button>
+            <a href="{{ url_for('index') if is_new else url_for('ver_obra', slug=cancion.slug) }}" class="btn-cancelar">Cancelar</a>
         </div>
     </form>
-    <hr>
-    <form method="post" action="{{ url_for('delete_cancion', comp_id=cancion.id) }}" onsubmit="return confirm('¿Estás seguro de que quieres borrar esta canción? Esta acción no se puede deshacer.');" class="delete-form">
-        <button type="submit" class="btn-borrar">Borrar Canción</button>
-    </form>
 
+    {% if not is_new %}
+    <hr style="border: none; border-top: 1px solid var(--color-borde); margin: 2rem 0 1rem;">
+    <form method="post" action="{{ url_for('delete_cancion', comp_id=cancion.id) }}" onsubmit="return confirm('¿Estás seguro de que quieres borrar esta canción? Esta acción no se puede deshacer.');" class="delete-form">
+        <button type="submit" class="btn-borrar">🗑 Borrar Canción</button>
+    </form>
+    {% endif %}
 {% endblock %}
 
 {% block extra_js %}
 <script>
-function addTag(tag) {
-    const input = document.getElementById('tags');
-    let currentValue = input.value.trim();
-    let tagsList = currentValue ? currentValue.split(',').map(t => t.trim()) : [];
-    if (!tagsList.includes(tag)) {
-        tagsList.push(tag);
-        input.value = tagsList.join(', ');
+(function() {
+    function appendToken(inputId, token) {
+        const input = document.getElementById(inputId);
+        if (!input || !token) return;
+        const list = input.value.trim() ? input.value.split(',').map(t => t.trim()).filter(Boolean) : [];
+        if (!list.includes(token)) {
+            list.push(token);
+            input.value = list.join(', ');
+        }
     }
-}
-
-function addCategoria(cat) {
-    const input = document.getElementById('categorias');
-    let currentValue = input.value.trim();
-    let catList = currentValue ? currentValue.split(',').map(c => c.trim()) : [];
-    if (!catList.includes(cat)) {
-        catList.push(cat);
-        input.value = catList.join(', ');
-    }
-}
+    document.querySelectorAll('.js-add-tag').forEach(el => {
+        el.addEventListener('click', () => appendToken('tags', el.dataset.value));
+    });
+    document.querySelectorAll('.js-add-cat').forEach(el => {
+        el.addEventListener('click', () => appendToken('categorias', el.dataset.value));
+    });
+})();
 </script>
 {% endblock %}

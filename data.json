@@ -10,15 +10,16 @@
         "anio": 2024,
         "mes": 6,
         "dia": 3,
-        "descripcion": "Descripción del canto.",
+        "descripcion": "Himno de la Liturgia de las Horas dedicado al Espíritu Santo para el Tiempo de Pentecostés.",
         "audio": "media/¡Oh Bienvenido Seas!.mp3",
-        "letras_acordes": null,
+        "letras_acordes": "media/¡Oh Bienvenido Seas!.pdf",
         "partitura": "media/¡Oh Bienvenido Seas!.musicxml",
         "midi": "media/¡Oh Bienvenido Seas!.mid",
         "tags": [
             "Liturgia de las Horas",
             "Espíritu Santo",
-            "Tiempos Litúrgicos: Pentecostés"
+            "Tiempos Litúrgicos: Pentecostés",
+            "Solemnidades y Fiestas: Pentecostés"
         ],
         "tipo": "local",
         "categorias": [
@@ -144,11 +145,12 @@
         "dia": 15,
         "descripcion": "Musicalización del Salmo 130 (129).",
         "audio": "media/De Profundis.mp3",
-        "letras_acordes": null,
+        "letras_acordes": "media/De Profundis.pdf",
         "partitura": "media/De Profundis.musicxml",
         "midi": "media/De Profundis.mid",
         "tags": [
-            "Cantos Bíblicos: Salmos: Salmos Penitenciales"
+            "Cantos Bíblicos: Salmos: Salmos Penitenciales",
+            "Tiempos Litúrgicos: Cuaresma"
         ],
         "tipo": "local",
         "categorias": [
@@ -326,7 +328,7 @@
         "dia": 2,
         "descripcion": "Parte del ordinario de la Misa.",
         "audio": "media/Kyrie.mp3",
-        "letras_acordes": null,
+        "letras_acordes": "media/Kyrie.pdf",
         "partitura": "media/Kyrie.musicxml",
         "midi": "media/Kyrie.mid",
         "tags": [
@@ -456,7 +458,7 @@
         "dia": 1,
         "descripcion": "El Sanctus, parte del ordinario de la Misa.",
         "audio": "media/Santo.mp3",
-        "letras_acordes": null,
+        "letras_acordes": "media/Santo.pdf",
         "partitura": "media/Santo.musicxml",
         "midi": "media/Santo.mid",
         "tags": [
@@ -578,7 +580,7 @@
         "dia": 10,
         "descripcion": "Canto del Señor ten Piedad.",
         "audio": "media/Señor, ten Piedad.mp3",
-        "letras_acordes": null,
+        "letras_acordes": "media/Señor, ten Piedad.pdf",
         "partitura": "media/Señor, ten Piedad.musicxml",
         "midi": "media/Señor, ten Piedad.mid",
         "tags": [
@@ -673,7 +675,8 @@
         "midi": null,
         "tags": [
             "Cantos Bíblicos: Evangelios",
-            "Tiempos Litúrgicos: Navidad"
+            "Tiempos Litúrgicos: Navidad",
+            "Solemnidades y Fiestas: Natividad del Señor"
         ],
         "tipo": "youtube_selectable",
         "categorias": [
@@ -724,7 +727,7 @@
         "anio": 2023,
         "mes": 4,
         "dia": 27,
-        "descripcion": "Descripción de la obra.",
+        "descripcion": "Himno de adoración ante el Santísimo Sacramento tomado de la Liturgia de las Horas.",
         "audio": "media/Cristo en Todas las Almas.mp3",
         "letras_acordes": "media/Cristo en Todas las Almas.pdf",
         "partitura": null,
@@ -1044,13 +1047,15 @@
         "anio": 2025,
         "mes": 6,
         "dia": 11,
-        "descripcion": "Descripción de la obra.",
-        "audio": "media/Emprenda la Esperanza Raudo Vuelo.m4a",
+        "descripcion": "Himno de la Liturgia de las Horas para la solemnidad de la Ascensión del Señor.",
+        "audio": "media/Emprenda la Esperanza Raudo Vuelo.mp3",
         "letras_acordes": "media/Emprenda la Esperanza Raudo Vuelo.pdf",
         "partitura": null,
         "midi": null,
         "tags": [
-            "Liturgia de las Horas"
+            "Liturgia de las Horas",
+            "Tiempos Litúrgicos: Pascua",
+            "Solemnidades y Fiestas: Ascensión del Señor"
         ],
         "tipo": "local",
         "categorias": [
@@ -1375,7 +1380,7 @@
         "anio": 2025,
         "mes": 10,
         "dia": 5,
-        "descripcion": "Descripción de la obra.",
+        "descripcion": "Musicalización del himno eucarístico de comunión y permanencia con el Señor, de la Liturgia de las Horas.",
         "audio": "media/Estate Señor Conmigo.mp3",
         "letras_acordes": "media/Estate Señor Conmigo.pdf",
         "partitura": null,
@@ -1513,7 +1518,7 @@
         "anio": 2023,
         "mes": 5,
         "dia": 20,
-        "descripcion": "Descripción de la obra.",
+        "descripcion": "Musicalización de la oración tradicional de invocación al Espíritu Santo.",
         "audio": "media/Invocación al Espíritu Santo.mp3",
         "letras_acordes": "media/Invocación al Espíritu Santo.pdf",
         "partitura": null,
@@ -1580,12 +1585,14 @@
         "anio": 2025,
         "mes": 7,
         "dia": 28,
-        "descripcion": "Descripción de la obra.",
-        "audio": "media/La Esperanza.m4a",
+        "descripcion": "Canto sobre la esperanza.",
+        "audio": "media/La Esperanza.mp3",
         "letras_acordes": "media/La Esperanza.pdf",
         "partitura": null,
         "midi": null,
-        "tags": [],
+        "tags": [
+            "Tiempos Litúrgicos: Tiempo Ordinario"
+        ],
         "tipo": "local",
         "categorias": [
             "Composición"
@@ -1707,7 +1714,7 @@
         "anio": 2025,
         "mes": 4,
         "dia": 17,
-        "descripcion": "Descripción de la obra.",
+        "descripcion": "Himno de la Liturgia de las Horas para Semana Santa sobre Cristo, Palabra del Padre entregada en la cruz.",
         "audio": "media/La Palabra de Dios Crucificada.mp3",
         "letras_acordes": "media/La Palabra de Dios Crucificada.pdf",
         "partitura": null,
@@ -1724,7 +1731,7 @@
         "youtube_video_embed": null,
         "youtube_audio_embed": null,
         "interprete": null,
-        "tipo_pdf": "letras_acordes",
+        "tipo_pdf": "partitura",
         "letras": {
             "sincronizada": false,
             "lineas": [
@@ -1798,14 +1805,15 @@
         "anio": 2023,
         "mes": 4,
         "dia": 4,
-        "descripcion": "Descripción de la obra.",
+        "descripcion": "Himno de la Liturgia de las Horas sobre el misterio de la Encarnación en la Natividad del Señor.",
         "audio": "media/Luz de Navidad.mp3",
         "letras_acordes": "media/Luz de Navidad.pdf",
         "partitura": null,
         "midi": null,
         "tags": [
             "Liturgia de las Horas",
-            "Tiempos Litúrgicos: Navidad"
+            "Tiempos Litúrgicos: Navidad",
+            "Solemnidades y Fiestas: Natividad del Señor"
         ],
         "tipo": "local",
         "categorias": [
@@ -1960,8 +1968,8 @@
         "anio": 2025,
         "mes": 7,
         "dia": 28,
-        "descripcion": "Descripción de la obra.",
-        "audio": "media/María.m4a",
+        "descripcion": "Canto a la Virgen María.",
+        "audio": "media/María.mp3",
         "letras_acordes": "media/María.pdf",
         "partitura": null,
         "midi": null,
@@ -2161,7 +2169,7 @@
         "anio": 2024,
         "mes": 7,
         "dia": 8,
-        "descripcion": "Descripción de la obra.",
+        "descripcion": "Himno de la Liturgia de las Horas inspirado en la parábola de las diez vírgenes (Mt 25, 1-13).",
         "audio": "media/Nos Apremia el Amor Vírgenes Santas.mp3",
         "letras_acordes": "media/Nos Apremia el Amor Vírgenes Santas.pdf",
         "partitura": null,
@@ -2280,7 +2288,7 @@
         "anio": 2023,
         "mes": 7,
         "dia": 16,
-        "descripcion": "Descripción de la obra.",
+        "descripcion": "Canto de Pascua.",
         "audio": "media/Octavas de Pascua.mp3",
         "letras_acordes": "media/Octavas de Pascua.pdf",
         "partitura": null,
@@ -2409,7 +2417,7 @@
         "anio": 2024,
         "mes": 6,
         "dia": 27,
-        "descripcion": "Descripción de la obra.",
+        "descripcion": "Musicalización de la letrilla sagrada de Luis de Góngora sobre el Buen Pastor y la Eucaristía (Lc 15, 4-7).",
         "audio": "media/Oveja Perdida Ven.mp3",
         "letras_acordes": "media/Oveja Perdida Ven.pdf",
         "partitura": null,
@@ -2540,7 +2548,7 @@
         "anio": 2024,
         "mes": 12,
         "dia": 9,
-        "descripcion": "Descripción de la obra.",
+        "descripcion": "Himno mariano de la Liturgia de las Horas en honor a Santa María, Rosa Mística.",
         "audio": "media/Rosa Mística.mp3",
         "letras_acordes": "media/Rosa Mística.pdf",
         "partitura": null,
@@ -2690,14 +2698,15 @@
         "anio": 2023,
         "mes": 5,
         "dia": 5,
-        "descripcion": "Descripción de la obra.",
+        "descripcion": "Musicalización en castellano de la Secuencia Pascual «Victimae paschali laudes».",
         "audio": "media/Secuencia de Pascua.mp3",
         "letras_acordes": "media/Secuencia de Pascua.pdf",
         "partitura": null,
         "midi": null,
         "tags": [
             "Liturgia de las Horas",
-            "Tiempos Litúrgicos: Pascua"
+            "Tiempos Litúrgicos: Pascua",
+            "Solemnidades y Fiestas: Domingo de Resurrección"
         ],
         "tipo": "local",
         "categorias": [
@@ -2876,7 +2885,7 @@
         "anio": 2023,
         "mes": 6,
         "dia": 13,
-        "descripcion": "Descripción de la obra.",
+        "descripcion": "Canto escatológico de Adviento inspirado en las visiones finales del libro del Apocalipsis.",
         "audio": "media/Ven Señor Jesús.mp3",
         "letras_acordes": "media/Ven Señor Jesús.pdf",
         "partitura": null,
@@ -3062,9 +3071,9 @@
         "anio": 2024,
         "mes": 9,
         "dia": 18,
-        "descripcion": "Descripción de la obra.",
+        "descripcion": "Cordero de Dios del Ordinario de la Misa compuesto con sonoridades andinas del norte de Chile.",
         "audio": "media/Cordero Nortino.mp3",
-        "letras_acordes": null,
+        "letras_acordes": "media/Cordero Nortino.pdf",
         "partitura": "media/Cordero Nortino.musicxml",
         "midi": "media/Cordero Nortino.mid",
         "tags": [
@@ -3132,13 +3141,14 @@
         "anio": 2025,
         "mes": 10,
         "dia": 27,
-        "descripcion": "Descripción de la obra.",
+        "descripcion": "Musicalización del Salmo 51 (50).",
         "audio": "media/Miserere.mp3",
         "letras_acordes": "media/Miserere.pdf",
         "partitura": "media/Miserere.musicxml",
         "midi": "media/Miserere.mid",
         "tags": [
-            "Cantos Bíblicos: Salmos: Salmos Penitenciales"
+            "Cantos Bíblicos: Salmos: Salmos Penitenciales",
+            "Tiempos Litúrgicos: Cuaresma"
         ],
         "tipo": "local",
         "categorias": [
@@ -3302,7 +3312,7 @@
         "anio": 2025,
         "mes": 11,
         "dia": 1,
-        "descripcion": "Descripción de la obra.",
+        "descripcion": "Himno vocacional y misionero tomado de la Liturgia de las Horas.",
         "audio": "media/Señor, Tú Me Llamaste.mp3",
         "letras_acordes": "media/Señor, Tú Me Llamaste.pdf",
         "partitura": null,
@@ -3569,7 +3579,9 @@
         "letras_acordes": "media/Himno a San Francisco Javier.pdf",
         "partitura": null,
         "midi": null,
-        "tags": [],
+        "tags": [
+            "Santos"
+        ],
         "tipo": "local",
         "categorias": [
             "Composición"
@@ -3698,7 +3710,8 @@
         "midi": null,
         "tags": [
             "Tiempos Litúrgicos: Navidad",
-            "Cantos Bíblicos: Salmos"
+            "Cantos Bíblicos: Salmos",
+            "Solemnidades y Fiestas: Natividad del Señor"
         ],
         "tipo": "local",
         "categorias": [
@@ -4242,12 +4255,12 @@
         "dia": 12,
         "descripcion": "Himno a la Virgen del Carmen, Patrona de Chile. Incluye arreglos para Órgano y Coro y Arreglo para Cuerdas y Coro.",
         "audio": "media/Himno a la Virgen del Carmen.mp3",
-        "letras_acordes": null,
+        "letras_acordes": "media/Himno a la Virgen del Carmen.pdf",
         "partitura": "media/Himno a la Virgen del Carmen.mxl",
         "midi": "media/Himno a la Virgen del Carmen.mid",
         "tags": [
             "Virgen María",
-            "Tiempo Ordinario"
+            "Tiempos Litúrgicos: Tiempo Ordinario"
         ],
         "tipo": "local",
         "categorias": [
@@ -4457,7 +4470,8 @@
         "partitura": "media/Eripe Me.musicxml",
         "midi": "media/Eripe Me.mid",
         "tags": [
-            "Cantos Bíblicos: Salmos: Salmos Penitenciales"
+            "Cantos Bíblicos: Salmos: Salmos Penitenciales",
+            "Tiempos Litúrgicos: Cuaresma"
         ],
         "tipo": "local",
         "categorias": [
@@ -4623,7 +4637,7 @@
         "partitura": null,
         "midi": null,
         "tags": [
-            "Tiempo Ordinario"
+            "Tiempos Litúrgicos: Tiempo Ordinario"
         ],
         "tipo": "youtube_selectable",
         "categorias": [
@@ -4665,6 +4679,38 @@
             {
                 "nombre": "Particella Bajos (PDF)",
                 "archivo": "media/Quédate con Nosotros-Bajos.pdf"
+            },
+            {
+                "nombre": "Particella Soprano 1 (PDF)",
+                "archivo": "media/Quédate con Nosotros-Soprano_1.pdf"
+            },
+            {
+                "nombre": "Particella Soprano 2 (PDF)",
+                "archivo": "media/Quédate con Nosotros-Soprano_2.pdf"
+            },
+            {
+                "nombre": "Particella Alto 1 (PDF)",
+                "archivo": "media/Quédate con Nosotros-Alto_1.pdf"
+            },
+            {
+                "nombre": "Particella Alto 2 (PDF)",
+                "archivo": "media/Quédate con Nosotros-Alto_2.pdf"
+            },
+            {
+                "nombre": "Particella Tenor 1 (PDF)",
+                "archivo": "media/Quédate con Nosotros-Tenor_1.pdf"
+            },
+            {
+                "nombre": "Particella Tenor 2 (PDF)",
+                "archivo": "media/Quédate con Nosotros-Tenor_2.pdf"
+            },
+            {
+                "nombre": "Particella Bajo 1 (PDF)",
+                "archivo": "media/Quédate con Nosotros-Bajo_1.pdf"
+            },
+            {
+                "nombre": "Particella Bajo 2 (PDF)",
+                "archivo": "media/Quédate con Nosotros-Bajo_2.pdf"
             },
             {
                 "nombre": "Particella Bajo Eléctrico (PDF)",

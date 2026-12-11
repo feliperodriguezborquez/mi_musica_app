@@ -1,45 +1,82 @@
-<div class="filter-container">
+<div class="filter-container" id="filter-container" data-context="{{ page_context or 'index' }}" data-tag-name="{{ tag_nombre or '' }}">
     <form method="get" class="filter-form" id="filter-form" onsubmit="return false;">
         <div class="search-bar">
             <span class="search-icon">🔍</span>
-            <input type="text" name="search" id="search-input" placeholder="Buscar por título, autor, descripción, texto..." value="{{ search_query or '' }}" autocomplete="off">
-            <button type="button" id="search-clear-btn" class="search-clear-btn {% if not search_query %}hidden{% endif %}" title="Limpiar búsqueda">✕</button>
+            <input type="text"
+                   name="search"
+                   id="search-input"
+                   placeholder="Buscar por título, autor, cita bíblica, letra o etiqueta…{% if FEATURES.get('keyboard_shortcuts') %} ( / ){% endif %}"
+                   value="{{ search_query or '' }}"
+                   autocomplete="off">
+            <button type="button" id="search-clear-btn" class="search-clear-btn {% if not search_query %}hidden{% endif %}" title="Limpiar búsqueda" aria-label="Limpiar búsqueda">✕</button>
         </div>
     </form>
 
-    
     <div class="filter-row-combined">
-        {% if FEATURES['category_pills'] %}
-        <div class="category-pills-wrapper">
-            <button class="category-pill {% if categoria in ['todas', 'all'] or (categoria == '' and categoria is not none) %}active{% endif %}" data-cat="todas">Todas</button>
-            <button class="category-pill {% if categoria == 'Composición' or (categoria is none and (page_context == 'index' or request.endpoint == 'index')) %}active{% endif %}" data-cat="Composición">Composiciones</button>
-            <button class="category-pill {% if categoria == 'Arreglo' %}active{% endif %}" data-cat="Arreglo">Arreglos</button>
+        {% if FEATURES.get('category_pills', True) %}
+        <div class="category-pills-wrapper" role="tablist" aria-label="Filtrar por tipo de obra">
+            <button type="button"
+                    class="category-pill {% if categoria in ['todas', 'all'] or (not categoria and page_context in ['index', 'todos', 'tag']) %}active{% endif %}"
+                    data-cat="todas">Todas</button>
+            <button type="button"
+                    class="category-pill {% if categoria == 'Composición' or (not categoria and page_context == 'composiciones') %}active{% endif %}"
+                    data-cat="Composición">Composiciones</button>
+            <button type="button"
+                    class="category-pill {% if categoria == 'Arreglo' or (not categoria and page_context == 'arreglos') %}active{% endif %}"
+                    data-cat="Arreglo">Arreglos</button>
         </div>
         {% endif %}
-        
-        {# Solo incluimos el separador y la ordenación si estamos en un contexto que la soporte #}
-        {% if page_context in ['tag', 'index', 'composiciones', 'arreglos'] or request.endpoint in ['index', 'composiciones', 'arreglos'] %}
+
         <div class="filter-separator"></div>
+
         <div class="sort-pills-wrapper">
-            <span class="filter-row-label">Ordenar por:</span>
-            
-            {% if (page_context == 'tag' and main_category in ordenes_personalizados) or (ordenes_personalizados and main_category in ordenes_personalizados) %}
-            <a href="{{ url_for(request.endpoint, tag_name=tag_nombre if tag_nombre else None, sort_by='canonico', search=search_query) }}" 
+            <span class="filter-row-label">Ordenar:</span>
+
+            {% if page_context == 'tag' and ordenes_personalizados and main_category in ordenes_personalizados %}
+            <a href="{{ url_for('ver_tag', tag_name=tag_nombre, sort_by='canonico', search=search_query or None, categoria=categoria if categoria and categoria != 'todas' else None) }}"
+               data-sort="canonico"
                class="sort-button {% if sort_by == 'canonico' %}active{% endif %}">
                Canónico
             </a>
             {% endif %}
 
-            <a href="{{ url_for(request.endpoint, tag_name=tag_nombre if tag_nombre else None, sort_by='cronologico', search=search_query) }}" 
+            <a href="{{ url_for(request.endpoint, tag_name=tag_nombre if tag_nombre else None, sort_by='cronologico', search=search_query or None, categoria=categoria if categoria else None) }}"
+               data-sort="cronologico"
                class="sort-button {% if sort_by == 'cronologico' %}active{% endif %}">
                Cronológico
             </a>
 
-            <a href="{{ url_for(request.endpoint, tag_name=tag_nombre if tag_nombre else None, sort_by='alfabetico', search=search_query) }}" 
+            <a href="{{ url_for(request.endpoint, tag_name=tag_nombre if tag_nombre else None, sort_by='alfabetico', search=search_query or None, categoria=categoria if categoria else None) }}"
+               data-sort="alfabetico"
                class="sort-button {% if sort_by == 'alfabetico' %}active{% endif %}">
                Alfabético
             </a>
         </div>
-        {% endif %}
+
+        <div class="filter-row-right">
+            {% set count_val = total_resultados if total_resultados is defined else (composiciones|length + (related_composiciones|length if related_composiciones is defined else 0)) %}
+            <span id="song-count-badge" class="song-count-badge">
+                {{ count_val }} {{ 'obra' if count_val == 1 else 'obras' }}
+            </span>
+
+            {% if FEATURES.get('playlist_play_all', True) and page_context != 'tag' %}
+            {% set ns = namespace(has_audio=false) %}
+            {% for s in composiciones %}{% if s.audio %}{% set ns.has_audio = true %}{% endif %}{% endfor %}
+            {% if related_composiciones is defined %}
+                {% for item in related_composiciones %}{% if item.obra.audio %}{% set ns.has_audio = true %}{% endif %}{% endfor %}
+            {% endif %}
+            <div class="playlist-quick-actions" {% if not ns.has_audio %}style="display:none;"{% endif %}>
+                <button type="button" class="btn-playlist-action btn-play-all" title="Reproducir todas las obras visibles en orden">
+                    <svg class="ico" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" ><path d="M8 5v14l11-7z" fill="currentColor"/></svg> Reproducir
+                </button>
+                <button type="button" class="btn-playlist-action btn-shuffle-all" title="Reproducir todas las obras visibles en orden aleatorio">
+                    <svg class="ico" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" ><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></g></svg> Aleatorio
+                </button>
+                <button type="button" class="btn-playlist-action btn-append-all" title="Añadir todas las obras visibles a la cola">
+                    <svg class="ico" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" ><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></g></svg> Cola
+                </button>
+            </div>
+            {% endif %}
+        </div>
     </div>
 </div>

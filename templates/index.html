@@ -1,7 +1,21 @@
 {% extends "base.html" %}
+{% block title %}{% if categoria == 'Arreglo' %}Arreglos{% elif categoria == 'Composición' %}Composiciones{% else %}Todas las Canciones{% endif %} — Mis Canciones{% endblock %}
 {% block content %}
-    <h2>{% if categoria == 'Arreglo' %}Arreglos{% elif categoria in ['todas', 'all'] %}Todas las Canciones{% else %}Composiciones{% endif %}</h2>
-    
+    <div class="catalog-hero-bar">
+        <div class="catalog-hero-titles">
+            <h2 id="catalog-main-heading">{% if categoria == 'Arreglo' %}Arreglos{% elif categoria == 'Composición' %}Composiciones{% else %}Todas las Canciones{% endif %}</h2>
+        </div>
+
+        {% if FEATURES.get('calendario_liturgico', True) and FEATURES.get('liturgia_hoy_banner', True) and liturgia_hoy %}
+        <a href="{{ url_for('ver_calendario') }}" class="liturgia-today-strip" title="Ver santoral y cantos sugeridos para hoy">
+            <span class="cal-color-dot" style="background: {{ liturgia_hoy.color.hex }};"></span>
+            <span class="lts-kicker">Hoy:</span>
+            <strong class="lts-title">{{ liturgia_hoy.titulo }}</strong>
+            <span class="lts-arrow">Ver cantos →</span>
+        </a>
+        {% endif %}
+    </div>
+
     {% include '_filters.html' %}
 
     <div class="lista-scroll" id="song-list-container">

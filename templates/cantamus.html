@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block title %}Cantāmus Studio — Mis Canciones{% endblock %}
 
 {% block content %}
 <div class="cantamus-wrapper">
@@ -12,16 +13,6 @@
             Resuelve monofonía, fusión de sinalefas, tempo baking y articulación fonética con 1 solo clic.
         </p>
     </div>
-
-    {% with messages = get_flashed_messages(with_categories=true) %}
-        {% if messages %}
-            <div class="flashes-container">
-                {% for category, message in messages %}
-                    <div class="flash-alert flash-{{ category }}">{{ message }}</div>
-                {% endfor %}
-            </div>
-        {% endif %}
-    {% endwith %}
 
     <div class="cantamus-grid">
         <!-- Columna Izquierda: Selección de Partitura -->

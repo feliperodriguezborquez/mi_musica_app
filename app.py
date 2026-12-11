@@ -3,9 +3,12 @@ Aplicación Web: Catálogo Musical de Felipe Rodríguez.
 Módulo principal de Flask con configuración, rutas HTTP y ciclo de vida de la aplicación.
 """
 
+import gzip
+import io
 import os
 import re
 import json
+import zipfile
 import datetime
 from functools import wraps
 from pathlib import Path
@@ -13,7 +16,7 @@ from dotenv import load_dotenv
 
 from flask import (
     Flask, render_template, abort, request, redirect,
-    url_for, session, flash, send_file, jsonify
+    url_for, session, flash, send_file, jsonify, make_response
 )
 from sqlalchemy import text
 
@@ -38,7 +41,7 @@ app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 # ============================================================
 # MODELOS Y CONSTANTES (IMPORTADOS Y RE-EXPORTADOS PARA COMPATIBILIDAD)
 # ============================================================
-from models import db, Cancion, Comentario, IdeaCancion
+from models import db, Cancion, Comentario, IdeaCancion, _load_audio_metrics_map
 from constants import (
     FEATURES,
     ORDEN_LIBROS_BIBLIA,
@@ -51,20 +54,39 @@ from constants import (
 from services.tag_service import (
     tag_matches,
     build_hierarchical_tags,
+    build_tag_counts,
     build_breadcrumbs,
     get_child_tags,
     process_song_tags,
 )
 from services.catalog_service import (
+    resolve_cancion,
     parse_cita_biblica,
     normalize_for_sorting,
     normalize_category_name,
     search_songs,
+    search_songs_grouped,
     search_by_category,
     sort_songs,
     get_playlist_songs,
+    get_playlist_songs_grouped,
+    classify_song_downloads,
+    write_catalog_json_atomic,
 )
 from services.lyrics_service import lrc_to_letras, letras_to_lrc
+from services.calendar_service import (
+    compute_easter,
+    get_liturgical_day,
+    match_songs_for_day,
+    get_upcoming_highlights,
+)
+from services.transpose_service import (
+    get_transposed_musicxml,
+    get_transposed_musicxml_gzip,
+    extract_chord_sheet_from_pdf,
+)
+from services.score_sync_service import get_calibrated_score_timeline
+from services.og_image_service import build_song_og_png, render_catalog_og_png
 from services.liturgy_service import (
     get_all_areas,
     get_subvistas_momento,
@@ -85,50 +107,101 @@ from services.liturgy_service import (
 # Inicializar SQLAlchemy con la app Flask
 db.init_app(app)
 
+
 # ============================================================
 # FILTROS Y PROCESADORES DE CONTEXTO JINJA
 # ============================================================
 @app.template_filter('sort_categories_for_page')
 def sort_categories_for_page(categories, page_context='default'):
     """Filtro de Jinja para ordenar las categorías de las obras según la página activa."""
-    sorted_cats = list(categories)
+    sorted_cats = list(categories or [])
     if page_context == 'arreglos':
-        # En la página de arreglos: Composición a la izquierda, Arreglo a la derecha
         sorted_cats.sort(key=lambda x: (x != 'Composición', x != 'Arreglo'))
     else:
-        # Por defecto (catálogo completo, composiciones): Arreglo a la izquierda, Composición a la derecha
         sorted_cats.sort(key=lambda x: (x != 'Arreglo', x != 'Composición'))
     return sorted_cats
 
 
+_BUILD_DATE_CACHE = None
+
+
 @app.context_processor
 def inject_globals():
-    """Inyecta la fecha de compilación y feature flags en todas las plantillas."""
-    try:
-        with open('build_date.txt', 'r', encoding='utf-8') as f:
-            date_str = f.read().strip()
-    except Exception:
-        date_str = "Desconocida"
-    return dict(last_update=date_str, FEATURES=FEATURES)
+    """Inyecta la fecha de compilación (cacheada en RAM), día litúrgico de hoy y feature flags."""
+    global _BUILD_DATE_CACHE
+    if _BUILD_DATE_CACHE is None:
+        try:
+            build_path = Path(__file__).resolve().parent / 'build_date.txt'
+            _BUILD_DATE_CACHE = build_path.read_text(encoding='utf-8').strip()
+        except Exception:
+            _BUILD_DATE_CACHE = "Desconocida"
+    liturgia_hoy = get_liturgical_day() if FEATURES.get('calendario_liturgico', True) else None
+    return dict(last_update=_BUILD_DATE_CACHE, FEATURES=FEATURES, liturgia_hoy=liturgia_hoy)
+
+
+@app.after_request
+def compress_text_responses(response):
+    """Comprime HTML, JSON, CSS y JS con gzip (~88% menos peso en red) si el cliente lo soporta."""
+    if (
+        response.status_code < 200
+        or response.status_code >= 300
+        or response.direct_passthrough
+        or 'Content-Encoding' in response.headers
+        or 'gzip' not in (request.headers.get('Accept-Encoding') or '').lower()
+    ):
+        return response
+
+    ctype = (response.content_type or '').lower()
+    if not any(t in ctype for t in ('text/html', 'application/json', 'text/css', 'javascript', 'xml')):
+        return response
+
+    data = response.get_data()
+    if len(data) < 1024:
+        return response
+
+    gz_data = gzip.compress(data, compresslevel=5)
+    response.set_data(gz_data)
+    response.headers['Content-Encoding'] = 'gzip'
+    response.headers['Content-Length'] = str(len(gz_data))
+    vary = response.headers.get('Vary', '')
+    if 'Accept-Encoding' not in vary:
+        response.headers['Vary'] = f"{vary}, Accept-Encoding".strip(', ')
+    return response
 
 
 # ============================================================
-# DECORADORES DE SEGURIDAD
+# DECORADORES Y HOOKS DE SEGURIDAD
 # ============================================================
+def _safe_next_url(target: str) -> str:
+    """Valida que una URL de redirección post-login sea relativa e interna."""
+    if target and target.startswith('/') and not target.startswith('//'):
+        return target
+    return url_for('index')
+
+
 def login_required(f):
     """Decorador para proteger rutas exclusivas de administración."""
     @wraps(f)
     def decorated_function(*args, **kwargs):
-        if 'logged_in' not in session:
-            return redirect(url_for('login', next=request.url))
+        if not session.get('logged_in'):
+            return redirect(url_for('login', next=request.full_path.rstrip('?')))
         return f(*args, **kwargs)
     return decorated_function
 
 
 @app.before_request
-def check_formacion_feature():
+def check_feature_gates():
     if request.path.startswith('/formacion') and not FEATURES.get('formacion_liturgica', False):
         abort(404)
+    if request.path.startswith('/cantamus') and not FEATURES.get('cantamus', False):
+        abort(404)
+    if request.path.startswith('/calendario') and not FEATURES.get('calendario_liturgico', True):
+        abort(404)
+
+
+@app.errorhandler(404)
+def page_not_found(_e):
+    return render_template('404.html'), 404
 
 
 # ============================================================
@@ -137,11 +210,7 @@ def check_formacion_feature():
 @app.route('/health', methods=['GET', 'HEAD'])
 @app.route('/healthz', methods=['GET', 'HEAD'])
 def health_check():
-    """
-    Endpoint de monitoreo de disponibilidad para UptimeRobot y servicios cloud.
-    Verifica el estado de la aplicación web y la conexión a la base de datos.
-    Soporta peticiones GET y HEAD.
-    """
+    """Endpoint de monitoreo de disponibilidad para UptimeRobot y servicios cloud."""
     health_data = {
         'status': 'healthy',
         'timestamp': datetime.datetime.now(datetime.timezone.utc).isoformat(),
@@ -149,13 +218,12 @@ def health_check():
     }
 
     try:
-        with open('build_date.txt', 'r', encoding='utf-8') as f:
-            health_data['build_date'] = f.read().strip()
+        build_path = Path(__file__).resolve().parent / 'build_date.txt'
+        health_data['build_date'] = build_path.read_text(encoding='utf-8').strip()
     except Exception:
         pass
 
     try:
-        # Verificar conectividad a la base de datos mediante consulta rápida
         db.session.execute(text('SELECT 1')).scalar()
         return jsonify(health_data), 200
     except Exception as e:
@@ -169,101 +237,220 @@ def health_check():
 # ============================================================
 @app.route('/')
 def index():
-    """Página de inicio: Catálogo con buscador en vivo y opciones de orden (por defecto solo Composiciones)."""
-    categoria = request.args.get('categoria')
-    if categoria is None:
-        categoria = 'Composición'
-    
-    if categoria in ['Composición', 'Arreglo']:
-        base_songs = search_by_category(categoria)
-    elif categoria in ['todas', 'all', '']:
-        base_songs = Cancion.query.all()
-    else:
-        base_songs = search_by_category(categoria) or Cancion.query.all()
+    """Página de inicio: Catálogo con buscador en vivo y opciones de orden (por defecto Todas las obras)."""
+    raw_cat = request.args.get('categoria')
+    categoria = normalize_category_name(raw_cat) if raw_cat is not None else 'todas'
+    if not categoria:
+        categoria = 'todas'
 
-    filtered_songs, search_query = search_songs(base_songs, request.args.get('search', '').strip())
+    search_query = request.args.get('search', '').strip()
     sort_by = request.args.get('sort_by', 'cronologico')
-    sorted_songs = sort_songs(filtered_songs, sort_by=sort_by)
+    if sort_by not in ('cronologico', 'alfabetico'):
+        sort_by = 'cronologico'
+
+    sorted_songs, related_songs = get_playlist_songs_grouped(
+        'index',
+        search_query=search_query,
+        sort_by=sort_by,
+        categoria=categoria,
+    )
     return render_template(
         'index.html',
         composiciones=sorted_songs,
+        related_composiciones=related_songs,
+        total_resultados=len(sorted_songs) + len(related_songs),
         search_query=search_query,
         page_context='index',
         sort_by=sort_by,
-        categoria=categoria
+        categoria=categoria,
     )
 
 
 @app.route('/composiciones')
 def ver_composiciones():
-    """Vista filtrada por canciones con categoría 'Composición'."""
-    base_songs = search_by_category("Composición")
-    filtered_songs, search_query = search_songs(base_songs, request.args.get('search', '').strip())
+    """Vista dedicada a canciones con categoría 'Composición'."""
+    search_query = request.args.get('search', '').strip()
     sort_by = request.args.get('sort_by', 'cronologico')
-    sorted_songs = sort_songs(filtered_songs, sort_by=sort_by)
-    return render_template('composiciones.html', composiciones=sorted_songs, search_query=search_query, page_context='composiciones', sort_by=sort_by)
+    sorted_songs, related_songs = get_playlist_songs_grouped('composiciones', search_query=search_query, sort_by=sort_by, categoria='Composición')
+    return render_template(
+        'composiciones.html',
+        composiciones=sorted_songs,
+        related_composiciones=related_songs,
+        total_resultados=len(sorted_songs) + len(related_songs),
+        search_query=search_query,
+        page_context='composiciones',
+        sort_by=sort_by,
+        categoria='Composición',
+    )
 
 
 @app.route('/arreglos')
 def ver_arreglos():
-    """Vista filtrada por canciones con categoría 'Arreglo'."""
-    base_songs = search_by_category("Arreglo")
-    filtered_songs, search_query = search_songs(base_songs, request.args.get('search', '').strip())
+    """Vista dedicada a canciones con categoría 'Arreglo'."""
+    search_query = request.args.get('search', '').strip()
     sort_by = request.args.get('sort_by', 'cronologico')
-    sorted_songs = sort_songs(filtered_songs, sort_by=sort_by)
-    return render_template('arreglos.html', composiciones=sorted_songs, search_query=search_query, page_context='arreglos', sort_by=sort_by)
+    sorted_songs, related_songs = get_playlist_songs_grouped('arreglos', search_query=search_query, sort_by=sort_by, categoria='Arreglo')
+    return render_template(
+        'arreglos.html',
+        composiciones=sorted_songs,
+        related_composiciones=related_songs,
+        total_resultados=len(sorted_songs) + len(related_songs),
+        search_query=search_query,
+        page_context='arreglos',
+        sort_by=sort_by,
+        categoria='Arreglo',
+    )
 
 
 @app.route('/todos')
 def ver_todos():
-    """Vista alternativa del catálogo completo."""
-    base_songs = Cancion.query.all()
-    filtered_songs, search_query = search_songs(base_songs, request.args.get('search', '').strip())
+    """Vista completa de todas las obras del catálogo."""
+    search_query = request.args.get('search', '').strip()
     sort_by = request.args.get('sort_by', 'cronologico')
-    sorted_songs = sort_songs(filtered_songs, sort_by=sort_by)
-    return render_template('todos.html', composiciones=sorted_songs, search_query=search_query, page_context='todos', sort_by=sort_by)
+    sorted_songs, related_songs = get_playlist_songs_grouped('todos', search_query=search_query, sort_by=sort_by, categoria='todas')
+    return render_template(
+        'todos.html',
+        composiciones=sorted_songs,
+        related_composiciones=related_songs,
+        total_resultados=len(sorted_songs) + len(related_songs),
+        search_query=search_query,
+        page_context='todos',
+        sort_by=sort_by,
+        categoria='todas',
+    )
 
 
-@app.route('/tag/<tag_name>')
+@app.route('/tag/<path:tag_name>')
 def ver_tag(tag_name):
     """Vista de obras filtradas por etiqueta o subetiqueta jerárquica."""
     all_songs = Cancion.query.all()
-    matching_songs = [s for s in all_songs if tag_matches(tag_name, s.tags)]
-    filtered_songs, search_query = search_songs(matching_songs, request.args.get('search', '').strip())
+    search_query = request.args.get('search', '').strip()
+    raw_cat = request.args.get('categoria')
+    categoria = normalize_category_name(raw_cat) if raw_cat else 'todas'
 
-    sort_by = request.args.get('sort_by', 'canonico')
     main_category = tag_name.split(':')[0].strip()
-    sorted_songs = sort_songs(filtered_songs, sort_by=sort_by, main_category=main_category)
+    default_sort = 'canonico' if main_category in ORDENES_PERSONALIZADOS else 'cronologico'
+    sort_by = request.args.get('sort_by', default_sort)
+
+    sorted_songs, related_songs = get_playlist_songs_grouped(
+        'tag',
+        tag_name=tag_name,
+        search_query=search_query,
+        sort_by=sort_by,
+        categoria=categoria,
+    )
 
     breadcrumbs = build_breadcrumbs(tag_name)
     child_tags = get_child_tags(tag_name, all_songs)
+    all_matched_songs = list(sorted_songs) + [item['obra'] for item in related_songs]
+    playlist_stats = _compute_playlist_audio_stats(all_matched_songs)
 
     return render_template(
         'vista_tag.html',
         composiciones=sorted_songs,
+        related_composiciones=related_songs,
+        total_resultados=len(sorted_songs) + len(related_songs),
         tag_nombre=tag_name,
         search_query=search_query,
         page_context='tag',
         sort_by=sort_by,
+        categoria=categoria,
         ordenes_personalizados=ORDENES_PERSONALIZADOS.keys(),
         main_category=main_category,
         breadcrumbs=breadcrumbs,
-        child_tags=child_tags
+        child_tags=child_tags,
+        playlist_stats=playlist_stats,
     )
 
 
 @app.route('/listas')
 def ver_listas():
-    """Directorio de listas de reproducción y taxonomía jerárquica de etiquetas."""
+    """Directorio de listas de reproducción y taxonomía jerárquica de etiquetas con conteo y reproducción directa."""
     todas_las_canciones = Cancion.query.all()
     set_de_tags = {tag.strip() for c in todas_las_canciones for tag in c.tags if tag and tag.strip()}
-    simple_tags, hierarchical_tags = build_hierarchical_tags(set_de_tags)
-    return render_template('listas.html', simple_tags=simple_tags, hierarchical_tags=hierarchical_tags)
+    simple_tags, hierarchical_tags = build_hierarchical_tags(set_de_tags, all_songs=todas_las_canciones)
+    root_and_simple = list(hierarchical_tags.keys()) + simple_tags
+    tag_counts = build_tag_counts(root_and_simple, todas_las_canciones)
+
+    playable_songs = [c for c in todas_las_canciones if c.audio]
+    all_known_tags = set(root_and_simple)
+    for sub_items in hierarchical_tags.values():
+        for item in sub_items:
+            all_known_tags.add(item['full_tag'])
+            for ch in item.get('children', []):
+                all_known_tags.add(ch['full_tag'])
+    tag_playable_counts = build_tag_counts(list(all_known_tags), playable_songs)
+    catalog_stats = _compute_playlist_audio_stats(todas_las_canciones)
+
+    return render_template(
+        'listas.html',
+        simple_tags=simple_tags,
+        hierarchical_tags=hierarchical_tags,
+        tag_counts=tag_counts,
+        tag_playable_counts=tag_playable_counts,
+        catalog_stats=catalog_stats,
+        total_obras=len(todas_las_canciones),
+        page_context='listas',
+    )
 
 
+@app.route('/calendario')
+def ver_calendario():
+    """Calendario Litúrgico y Santoral (Propio de Chile + Universal) con sugerencias automáticas de repertorio."""
+    hoy = datetime.date.today()
+    raw_fecha = (request.args.get('fecha') or '').strip()
+    selected_date = hoy
+    if raw_fecha:
+        try:
+            selected_date = datetime.date.fromisoformat(raw_fecha)
+        except ValueError:
+            selected_date = hoy
+
+    day_info = get_liturgical_day(selected_date)
+    all_songs = sort_songs(Cancion.query.all(), 'cronologico')
+    sugerencias = match_songs_for_day(day_info, all_songs)
+
+    prev_date = selected_date - datetime.timedelta(days=1)
+    next_date = selected_date + datetime.timedelta(days=1)
+    days_to_sunday = (6 - selected_date.weekday()) % 7
+    next_sunday = selected_date if days_to_sunday == 0 else (selected_date + datetime.timedelta(days=days_to_sunday))
+
+    yr = selected_date.year
+    easter_yr = compute_easter(yr)
+    quick_dates = [
+        {"label": "Hoy", "fecha": hoy.isoformat()},
+        {"label": "Próximo Domingo", "fecha": next_sunday.isoformat()},
+        {"label": "Pascua", "fecha": easter_yr.isoformat()},
+        {"label": "Pentecostés", "fecha": (easter_yr + datetime.timedelta(days=49)).isoformat()},
+        {"label": "Sta. Teresa de los Andes (13 jul)", "fecha": datetime.date(yr, 7, 13).isoformat()},
+        {"label": "Virgen del Carmen (16 jul)", "fecha": datetime.date(yr, 7, 16).isoformat()},
+        {"label": "S. Alberto Hurtado (18 ago)", "fecha": datetime.date(yr, 8, 18).isoformat()},
+        {"label": "Mes de María (8 nov)", "fecha": datetime.date(yr, 11, 8).isoformat()},
+        {"label": "S. Francisco Javier (3 dic)", "fecha": datetime.date(yr, 12, 3).isoformat()},
+        {"label": "Inmaculada (8 dic)", "fecha": datetime.date(yr, 12, 8).isoformat()},
+        {"label": "Navidad (25 dic)", "fecha": datetime.date(yr, 12, 25).isoformat()},
+    ]
+
+    upcoming = get_upcoming_highlights(hoy, days_ahead=365, limit=10)
+
+    return render_template(
+        'calendario.html',
+        dia=day_info,
+        sugerencias=sugerencias,
+        prev_fecha=prev_date.isoformat(),
+        next_fecha=next_date.isoformat(),
+        hoy_fecha=hoy.isoformat(),
+        quick_dates=quick_dates,
+        upcoming=upcoming,
+        page_context='calendario',
+    )
+
+
+# ============================================================
+# FORMACIÓN LITÚRGICA (DETRÁS DE FEATURE FLAG)
+# ============================================================
 @app.route('/formacion')
 def ver_formacion():
-    """Portal de Estudio de Formación Litúrgica: La Santa Misa (4 partes, cronológico, Ordinario vs. Propio)."""
     return render_template(
         'formacion.html',
         active_area='santa-misa',
@@ -282,7 +469,6 @@ def ver_formacion():
 
 @app.route('/formacion/tiempos')
 def ver_formacion_tiempos():
-    """Vista de Estudio dedicada al Año Litúrgico y sus Tiempos."""
     return render_template(
         'formacion.html',
         active_area='ano-liturgico',
@@ -302,7 +488,6 @@ def ver_formacion_tiempos():
 @app.route('/formacion/documentos')
 @app.route('/formacion/documentos/<doc_id>')
 def ver_formacion_documentos(doc_id=None):
-    """Biblioteca de Documentos Oficiales del Magisterio con lector integrado embebido."""
     docs = get_documentos_magisteriales()
     doc_activo = get_documento_by_id(doc_id) if doc_id else docs[0]
     if doc_id and not doc_activo:
@@ -326,7 +511,6 @@ def ver_formacion_documentos(doc_id=None):
 
 @app.route('/formacion/musico')
 def ver_formacion_musico():
-    """Vista de Estudio para el Músico, Coro y Compositor Litúrgico."""
     return render_template(
         'formacion.html',
         active_area='guia-musico',
@@ -345,7 +529,6 @@ def ver_formacion_musico():
 
 @app.route('/formacion/otras')
 def ver_formacion_otras():
-    """Vista de Estudio para Otras Celebraciones y Liturgias."""
     return render_template(
         'formacion.html',
         active_area='otras-celebraciones',
@@ -365,14 +548,6 @@ def ver_formacion_otras():
 @app.route('/formacion/misa/<slug>')
 @app.route('/formacion/misa/<slug>/<seccion>')
 def ver_formacion_misa_momento(slug, seccion='resumen'):
-    """
-    Vista de Estudio a pantalla completa de un momento de la Santa Misa.
-    Separa cada capa en su propia sub-vista dedicada:
-    - 'resumen': Resumen Ejecutivo y Criterios Principales
-    - 'teologia': Tratado Teológico y Documentos (con visor embebido)
-    - 'composicion': Composición, Práctica y Checklist
-    - 'repertorio': Repertorio y Audios Aplicados
-    """
     momento = get_detalle_momento(slug)
     if not momento:
         abort(404)
@@ -411,10 +586,6 @@ def ver_formacion_misa_momento(slug, seccion='resumen'):
 
 @app.route('/formacion/embed/<doc_id>')
 def ver_formacion_embed(doc_id):
-    """
-    Proxy lector para incrustar documentos oficiales de Vatican.va en un iframe local
-    (evitando el bloqueo X-Frame-Options: SAMEORIGIN del servidor externo) con estilo limpio de lectura.
-    """
     import urllib.request
     doc = get_documento_by_id(doc_id)
     if not doc or not doc.get('embed_proxy_allowed'):
@@ -463,98 +634,426 @@ def ver_formacion_embed(doc_id):
         )
 
 
+# ============================================================
+# ENDPOINTS AJAX DE LISTADO Y FILTRADO EN VIVO
+# ============================================================
+def _render_filtered_partial():
+    context = request.args.get('context', 'index').strip() or 'index'
+    tag_name = request.args.get('tag_name') or None
+    search_query = request.args.get('search', '').strip()
+    sort_by = request.args.get('sort_by', '').strip() or None
+    raw_cat = request.args.get('categoria')
+    categoria = normalize_category_name(raw_cat) if raw_cat else None
+
+    playlist, related_songs = get_playlist_songs_grouped(
+        context,
+        tag_name=tag_name,
+        search_query=search_query,
+        sort_by=sort_by,
+        categoria=categoria,
+    )
+    main_category = tag_name.split(':')[0].strip() if (context == 'tag' and tag_name) else None
+    effective_sort = sort_by or ('canonico' if (context == 'tag' and main_category in ORDENES_PERSONALIZADOS) else 'cronologico')
+
+    html = render_template(
+        '_song_list.html',
+        composiciones=playlist,
+        related_composiciones=related_songs,
+        page_context=context,
+        tag_nombre=tag_name,
+        search_query=search_query,
+        sort_by=effective_sort,
+        categoria=categoria,
+    )
+    resp = make_response(html)
+    resp.headers['X-Song-Count'] = str(len(playlist) + len(related_songs))
+    return resp
+
+
 @app.route('/get_playlist')
 def get_playlist_partial():
     """Endpoint AJAX que retorna el partial HTML de la lista de canciones."""
-    context = request.args.get('context', 'index')
-    tag_name = request.args.get('tag_name')
-    search_query = request.args.get('search')
-    sort_by = request.args.get('sort_by', 'cronologico')
-    categoria = request.args.get('categoria')
-
-    playlist = get_playlist_songs(context, tag_name=tag_name, search_query=search_query, sort_by=sort_by, categoria=categoria)
-    return render_template('_song_list.html', composiciones=playlist, page_context=context, tag_nombre=tag_name, search_query=search_query, sort_by=sort_by)
+    return _render_filtered_partial()
 
 
 @app.route('/filter')
 def filter_songs():
     """Endpoint de búsqueda en vivo y filtrado AJAX utilizado por base.html."""
-    categoria = request.args.get('categoria', '').strip()
-    search_query = request.args.get('search', '').strip()
-    sort_by = request.args.get('sort_by', 'cronologico').strip()
-    context = request.args.get('context', 'index').strip()
-    tag_name = request.args.get('tag_name')
-
-    playlist = get_playlist_songs(context, tag_name=tag_name, search_query=search_query, sort_by=sort_by, categoria=categoria)
-    return render_template(
-        '_song_list.html',
-        composiciones=playlist,
-        page_context=context,
-        tag_nombre=tag_name,
-        search_query=search_query,
-        sort_by=sort_by
-    )
+    return _render_filtered_partial()
 
 
-@app.route('/composicion/<int:comp_id>')
-def ver_composicion(comp_id):
-    """Ficha detallada de una obra con reproductor, partitura, descargas y comentarios."""
-    context = request.args.get('context', 'index')
-    tag_name = request.args.get('tag_name')
-    search_query = request.args.get('search')
-    sort_by = request.args.get('sort_by', 'cronologico')
-    categoria = request.args.get('categoria')
+# ============================================================
+# FICHA DETALLADA DE OBRA (URLS AMIGABLES + COMPATIBILIDAD ID)
+# ============================================================
+def _render_obra_detail(obra_encontrada: Cancion):
+    comp_id = obra_encontrada.id
+    context = request.args.get('context', 'index') or 'index'
+    tag_name = request.args.get('tag_name') or None
+    search_query = request.args.get('search') or None
+    raw_cat = request.args.get('categoria')
+    categoria = normalize_category_name(raw_cat) if raw_cat else None
+    cal_fecha = request.args.get('fecha') or None
 
-    playlist = get_playlist_songs(context, tag_name=tag_name, search_query=search_query, sort_by=sort_by, categoria=categoria)
+    main_category = tag_name.split(':')[0].strip() if (context == 'tag' and tag_name) else None
+    default_sort = 'canonico' if (context == 'tag' and main_category in ORDENES_PERSONALIZADOS) else 'cronologico'
+    sort_by = request.args.get('sort_by') or default_sort
 
-    # Navegación anterior / siguiente en la playlist
+    if context == 'calendario':
+        sel_d = datetime.date.today()
+        if cal_fecha:
+            try:
+                sel_d = datetime.date.fromisoformat(cal_fecha)
+            except ValueError:
+                pass
+        d_info = get_liturgical_day(sel_d)
+        sug = match_songs_for_day(d_info, sort_songs(Cancion.query.all(), 'cronologico'))
+        playlist = [it['obra'] for grp in ('propios', 'tiempo', 'ordinario') for it in sug[grp]]
+        if not playlist:
+            playlist = sort_songs(Cancion.query.all(), 'cronologico')
+    else:
+        playlist = get_playlist_songs(
+            context,
+            tag_name=tag_name,
+            search_query=search_query,
+            sort_by=sort_by,
+            categoria=categoria,
+        )
+
     playlist_ids = [s.id for s in playlist]
+    if comp_id not in playlist_ids and not tag_name and not search_query and not raw_cat and context == 'index':
+        categoria = 'todas'
+        playlist = get_playlist_songs('index', sort_by=sort_by, categoria='todas')
+        playlist_ids = [s.id for s in playlist]
+
     try:
         current_index = playlist_ids.index(comp_id)
     except ValueError:
         current_index = -1
 
-    url_params = dict(context=context, tag_name=tag_name, search=search_query, sort_by=sort_by)
-    prev_song_url = url_for('ver_composicion', comp_id=playlist_ids[current_index - 1], **url_params) if current_index > 0 else None
-    next_song_url = url_for('ver_composicion', comp_id=playlist_ids[current_index + 1], **url_params) if (0 <= current_index < len(playlist_ids) - 1) else None
+    url_params = {
+        k: v for k, v in dict(
+            context=context,
+            tag_name=tag_name,
+            search=search_query,
+            sort_by=sort_by,
+            categoria=categoria,
+            fecha=cal_fecha,
+        ).items() if v
+    }
+    prev_song_url = url_for('ver_obra', slug=playlist[current_index - 1].slug, **url_params) if current_index > 0 else None
+    next_song_url = url_for('ver_obra', slug=playlist[current_index + 1].slug, **url_params) if (0 <= current_index < len(playlist) - 1) else None
 
-    # Título dinámico para el menú lateral
-    playlist_title = "Catálogo Completo"
-    if context == 'composiciones':
-        playlist_title = "Composiciones"
-    elif context == 'arreglos':
-        playlist_title = "Arreglos"
+    filter_params = {k: v for k, v in dict(search=search_query, sort_by=sort_by).items() if v}
+    if context == 'calendario':
+        playlist_title = "Calendario Litúrgico"
+        playlist_url = url_for('ver_calendario', fecha=cal_fecha) if cal_fecha else url_for('ver_calendario')
     elif context == 'tag' and tag_name:
         playlist_title = tag_name.split(':')[-1].strip() if ':' in tag_name else tag_name
-
-    # URL de retorno a la lista
-    playlist_url = url_for('index')
-    if context == 'composiciones':
-        playlist_url = url_for('ver_composiciones', search=search_query, sort_by=sort_by)
+        tag_params = dict(filter_params)
+        if categoria and categoria != 'todas':
+            tag_params['categoria'] = categoria
+        playlist_url = url_for('ver_tag', tag_name=tag_name, **tag_params)
+    elif context == 'composiciones':
+        playlist_title = "Composiciones"
+        playlist_url = url_for('ver_composiciones', **filter_params)
     elif context == 'arreglos':
-        playlist_url = url_for('ver_arreglos', search=search_query, sort_by=sort_by)
-    elif context == 'tag' and tag_name:
-        playlist_url = url_for('ver_tag', tag_name=tag_name, search=search_query, sort_by=sort_by)
-    elif context == 'index':
-        playlist_url = url_for('index', search=search_query, sort_by=sort_by)
+        playlist_title = "Arreglos"
+        playlist_url = url_for('ver_arreglos', **filter_params)
+    elif context == 'todos':
+        playlist_title = "Todas las Canciones"
+        playlist_url = url_for('ver_todos', **filter_params)
+    else:
+        idx_params = dict(filter_params)
+        if categoria and categoria != 'todas':
+            idx_params['categoria'] = categoria
+        if categoria == 'Arreglo':
+            playlist_title = "Arreglos"
+        elif categoria == 'Composición':
+            playlist_title = "Composiciones"
+        else:
+            playlist_title = "Todas las Canciones"
+        playlist_url = url_for('index', **idx_params)
 
-    obra_encontrada = Cancion.query.get_or_404(comp_id)
-    partitura_path = obra_encontrada.partitura
     processed_tags = process_song_tags(obra_encontrada.tags)
+    descargas_grupos = classify_song_downloads(obra_encontrada)
     comentarios_obra = Comentario.query.filter_by(obra_id=comp_id).order_by(Comentario.fecha_creacion.desc()).all()
 
     return render_template(
         'composicion.html',
         obra=obra_encontrada,
-        partitura_path=partitura_path,
+        partitura_path=obra_encontrada.partitura,
+        descargas_grupos=descargas_grupos,
         comentarios=comentarios_obra,
         prev_song_url=prev_song_url,
         next_song_url=next_song_url,
         playlist=playlist,
         playlist_title=playlist_title,
         playlist_url=playlist_url,
-        processed_tags=processed_tags
+        current_position=(current_index + 1) if current_index >= 0 else None,
+        playlist_total=len(playlist),
+        url_params=url_params,
+        processed_tags=processed_tags,
+        page_context='composicion',
     )
+
+
+@app.route('/cancion/<slug>')
+def ver_obra(slug):
+    """Ruta principal amigable por slug (ej: /cancion/el-tesoro)."""
+    obra = resolve_cancion(slug)
+    if not obra:
+        abort(404)
+    # Si se accedió con ID numérico en /cancion/37, redirigir limpiamente al slug canónico
+    if slug != obra.slug:
+        return redirect(url_for('ver_obra', slug=obra.slug, **request.args), code=301)
+    return _render_obra_detail(obra)
+
+
+@app.route('/composicion/<int:comp_id>')
+def ver_composicion(comp_id):
+    """Ruta histórica por ID: redirige permanentemente (301) a la URL amigable /cancion/<slug>."""
+    obra = db.session.get(Cancion, comp_id)
+    if not obra:
+        abort(404)
+    return redirect(url_for('ver_obra', slug=obra.slug, **request.args), code=301)
+
+
+@app.route('/cancion/<slug>/descargar-zip', methods=['POST'])
+def descargar_partituras_zip(slug):
+    """Empaqueta al vuelo las particellas o partituras seleccionadas en un archivo .zip."""
+    obra = resolve_cancion(slug)
+    if not obra:
+        abort(404)
+
+    grupos = classify_song_downloads(obra)
+    allowed = grupos['allowed_paths']
+    seleccionados = [p for p in request.form.getlist('archivos') if p in allowed]
+    if not seleccionados:
+        flash('Selecciona al menos una partitura o particella para descargar en ZIP.', 'info')
+        return redirect(url_for('ver_obra', slug=obra.slug))
+
+    static_root = Path(__file__).resolve().parent / 'static'
+    mem_zip = io.BytesIO()
+    added = 0
+    with zipfile.ZipFile(mem_zip, mode='w', compression=zipfile.ZIP_DEFLATED) as zf:
+        for rel_path in seleccionados:
+            abs_file = (static_root / rel_path).resolve()
+            if abs_file.is_file() and str(abs_file).startswith(str(static_root.resolve())):
+                zf.write(abs_file, arcname=abs_file.name)
+                added += 1
+
+    if added == 0:
+        abort(404)
+
+    mem_zip.seek(0)
+    return send_file(
+        mem_zip,
+        as_attachment=True,
+        download_name=f"{obra.slug}-partituras.zip",
+        mimetype='application/zip',
+    )
+
+
+# ============================================================
+# APIs INTERACTIVAS: TRANSPOSICIÓN 12 TONOS, SYNC Y TARJETAS OG
+# ============================================================
+@app.route('/api/partitura/<slug>')
+def api_partitura_transpuesta(slug):
+    """Devuelve el MusicXML de una obra transpuesto `semitones` semitonos (-12..+12)."""
+    obra = resolve_cancion(slug)
+    if not obra or not obra.partitura:
+        abort(404)
+
+    try:
+        semitones = int(request.args.get('semitones', '0'))
+    except ValueError:
+        semitones = 0
+    semitones = max(-12, min(12, semitones))
+
+    static_root = Path(__file__).resolve().parent / 'static'
+    abs_score = (static_root / obra.partitura).resolve()
+    if not abs_score.is_file() or not str(abs_score).startswith(str(static_root.resolve())):
+        abort(404)
+
+    is_download = (request.args.get('download') == '1')
+    accepts_gzip = 'gzip' in (request.headers.get('Accept-Encoding') or '').lower()
+
+    if accepts_gzip and not is_download:
+        gz_bytes = get_transposed_musicxml_gzip(str(abs_score), abs_score.stat().st_mtime, semitones)
+        resp = make_response(gz_bytes)
+        resp.headers['Content-Encoding'] = 'gzip'
+        resp.headers['Vary'] = 'Accept-Encoding'
+    else:
+        xml_bytes = get_transposed_musicxml(str(abs_score), abs_score.stat().st_mtime, semitones)
+        resp = make_response(xml_bytes)
+
+    resp.headers['Content-Type'] = 'application/vnd.recordare.musicxml+xml; charset=utf-8'
+    resp.headers['Cache-Control'] = 'public, max-age=86400'
+    if is_download:
+        suffix = f"_{semitones:+d}st" if semitones != 0 else ""
+        resp.headers['Content-Disposition'] = f'attachment; filename="{obra.slug}{suffix}.musicxml"'
+    return resp
+
+
+@app.route('/api/score-sync/<slug>')
+def api_score_sync(slug):
+    """Devuelve la línea de tiempo calibrada [t0, t1] por compás para sincronizar OSMD con el MP3."""
+    obra = resolve_cancion(slug)
+    if not obra or not obra.partitura:
+        abort(404)
+
+    static_root = Path(__file__).resolve().parent / 'static'
+    abs_score = (static_root / obra.partitura).resolve()
+    if not abs_score.is_file() or not str(abs_score).startswith(str(static_root.resolve())):
+        abort(404)
+
+    timeline = get_calibrated_score_timeline(str(abs_score), obra.letras)
+    return jsonify(timeline)
+
+
+def _format_total_duration(total_seconds: float) -> str:
+    """Formatea una suma de segundos como '38 min' o '1 h 42 min'."""
+    secs = int(round(total_seconds or 0))
+    if secs <= 0:
+        return ''
+    if secs < 60:
+        return f'{secs} s'
+    mins = (secs + 30) // 60
+    if mins < 60:
+        return f'{mins} min'
+    hrs = mins // 60
+    rem = mins % 60
+    return f'{hrs} h {rem} min' if rem else f'{hrs} h'
+
+
+def _compute_playlist_audio_stats(songs) -> dict:
+    """Calcula cuántas obras tienen grabación de audio y la duración total acumulada."""
+    metrics = _load_audio_metrics_map() or {}
+    playable = 0
+    total_sec = 0.0
+    for s in songs:
+        if s and s.audio:
+            playable += 1
+            entry = metrics.get(s.audio) or {}
+            total_sec += float(entry.get('seconds') or 0.0)
+    return {
+        'playable_count': playable,
+        'total_seconds': round(total_sec, 1),
+        'total_duration': _format_total_duration(total_sec),
+    }
+
+
+@app.route('/api/playlist')
+def api_playlist_tracks():
+    """
+    Devuelve la lista completa de pistas con audio para cualquier etiqueta, categoría o búsqueda,
+    respetando el orden canónico litúrgico/bíblico, cronológico o alfabético.
+    """
+    tag = (request.args.get('tag') or '').strip()
+    raw_ctx = (request.args.get('context') or '').strip()
+    effective_ctx = raw_ctx if raw_ctx in ('index', 'todos', 'composiciones', 'arreglos', 'tag') else ('tag' if tag else 'todos')
+
+    raw_cat = request.args.get('categoria')
+    categoria = normalize_category_name(raw_cat) if raw_cat else None
+    sort_by = (request.args.get('sort_by') or '').strip() or None
+    search_query = (request.args.get('search') or '').strip() or None
+
+    if effective_ctx == 'tag' and tag:
+        songs, related = get_playlist_songs_grouped(
+            'tag',
+            tag_name=tag,
+            search_query=search_query,
+            sort_by=sort_by,
+            categoria=categoria or 'todas',
+        )
+        ordered_songs = list(songs) + [item['obra'] for item in related]
+        title = tag.split(':')[-1].strip() if ':' in tag else tag
+    else:
+        songs, related = get_playlist_songs_grouped(
+            effective_ctx,
+            search_query=search_query,
+            sort_by=sort_by,
+            categoria=categoria,
+        )
+        ordered_songs = list(songs) + [item['obra'] for item in related]
+        if categoria == 'Composición' or effective_ctx == 'composiciones':
+            title = 'Composiciones'
+        elif categoria == 'Arreglo' or effective_ctx == 'arreglos':
+            title = 'Arreglos'
+        else:
+            title = 'Catálogo completo'
+
+    metrics = _load_audio_metrics_map() or {}
+    tracks = []
+    total_sec = 0.0
+    for s in ordered_songs:
+        if not s.audio:
+            continue
+        entry = metrics.get(s.audio) or {}
+        sec = float(entry.get('seconds') or 0.0)
+        total_sec += sec
+        tracks.append({
+            'id': s.id,
+            'slug': s.slug,
+            'title': s.titulo,
+            'artist': s.musica or 'Felipe Rodríguez',
+            'duration': entry.get('duration') or s.duracion or '',
+            'seconds': round(sec, 1),
+            'audioUrl': url_for('static', filename=s.audio),
+        })
+
+    return jsonify({
+        'title': title,
+        'tag': tag or None,
+        'context': effective_ctx,
+        'total_songs': len(ordered_songs),
+        'playable_count': len(tracks),
+        'total_seconds': round(total_sec, 1),
+        'total_duration': _format_total_duration(total_sec),
+        'tracks': tracks,
+    })
+
+
+@app.route('/api/acordes/<slug>')
+def api_acordes_guitarra(slug):
+    """Extrae y estructura la hoja de Letras y Acordes desde el PDF de guitarra para transposición en vivo."""
+    obra = resolve_cancion(slug)
+    if not obra or not obra.letras_acordes or obra.tipo_pdf == 'partitura':
+        abort(404)
+
+    static_root = Path(__file__).resolve().parent / 'static'
+    abs_pdf = (static_root / obra.letras_acordes).resolve()
+    if not abs_pdf.is_file() or not str(abs_pdf).startswith(str(static_root.resolve())):
+        abort(404)
+
+    sheet = extract_chord_sheet_from_pdf(str(abs_pdf), abs_pdf.stat().st_mtime)
+    if not sheet:
+        abort(404)
+    return jsonify(sheet)
+
+
+@app.route('/og/cancion/<slug>.png')
+def og_cancion_png(slug):
+    """Tarjeta gráfica OpenGraph 1200x630 PNG personalizada por canción para WhatsApp y redes."""
+    obra = resolve_cancion(slug)
+    if not obra:
+        abort(404)
+    png_bytes = build_song_og_png(obra)
+    resp = make_response(png_bytes)
+    resp.headers['Content-Type'] = 'image/png'
+    resp.headers['Cache-Control'] = 'public, max-age=86400'
+    return resp
+
+
+@app.route('/og/catalogo.png')
+def og_catalogo_png():
+    """Tarjeta gráfica OpenGraph 1200x630 PNG general del catálogo."""
+    total = Cancion.query.count() or 37
+    png_bytes = render_catalog_og_png(total)
+    resp = make_response(png_bytes)
+    resp.headers['Content-Type'] = 'image/png'
+    resp.headers['Cache-Control'] = 'public, max-age=86400'
+    return resp
 
 
 # ============================================================
@@ -562,15 +1061,16 @@ def ver_composicion(comp_id):
 # ============================================================
 @app.route('/login', methods=['GET', 'POST'])
 def login():
-    """Inicio de sesión administrativo."""
+    """Inicio de sesión administrativo con redirección segura al destino previo."""
+    next_target = request.args.get('next', '')
     if request.method == 'POST':
+        next_target = request.form.get('next', '') or next_target
         if request.form.get('password') == app.config['ADMIN_PASSWORD']:
             session['logged_in'] = True
-            flash('¡Has iniciado sesión correctamente!', 'success')
-            return redirect(url_for('index'))
-        else:
-            flash('Contraseña incorrecta.', 'danger')
-    return render_template('login.html')
+            flash('Sesión de administrador iniciada.', 'success')
+            return redirect(_safe_next_url(next_target))
+        flash('Contraseña incorrecta.', 'danger')
+    return render_template('login.html', next_url=next_target)
 
 
 @app.route('/logout')
@@ -586,160 +1086,217 @@ def logout():
 # ============================================================
 @app.route('/composicion/<int:comp_id>/add_comment', methods=['POST'])
 def add_comment(comp_id):
-    """Registra un nuevo comentario en una obra."""
-    autor = request.form.get('autor', '').strip()
-    contenido = request.form.get('contenido', '').strip()
+    """Registra un nuevo comentario validado en una obra."""
+    obra = db.session.get(Cancion, comp_id)
+    if not obra:
+        abort(404)
+
+    # Honeypot anti-spam silencioso
+    if request.form.get('website', '').strip():
+        return redirect(url_for('ver_composicion', comp_id=comp_id))
+
+    autor = request.form.get('autor', '').strip()[:80]
+    contenido = request.form.get('contenido', '').strip()[:2000]
     if autor and contenido:
         nuevo_comentario = Comentario(obra_id=comp_id, autor=autor, contenido=contenido)
         db.session.add(nuevo_comentario)
         db.session.commit()
-    return redirect(url_for('ver_composicion', comp_id=comp_id))
+        flash('¡Gracias! Tu comentario ha sido publicado.', 'success')
+
+    return_params = {
+        k: request.form.get(k)
+        for k in ('context', 'tag_name', 'search', 'sort_by', 'categoria')
+        if request.form.get(k)
+    }
+    return redirect(url_for('ver_obra', slug=obra.slug, **return_params))
 
 
 @app.route('/comment/<int:comment_id>/delete', methods=['POST'])
 @login_required
 def delete_comment(comment_id):
     """Elimina un comentario existente (requiere admin)."""
-    comentario_a_borrar = Comentario.query.get_or_404(comment_id)
-    obra_id = comentario_a_borrar.obra_id
+    comentario_a_borrar = db.session.get(Comentario, comment_id)
+    if not comentario_a_borrar:
+        abort(404)
+    obra = db.session.get(Cancion, comentario_a_borrar.obra_id)
     db.session.delete(comentario_a_borrar)
     db.session.commit()
     flash('Comentario borrado con éxito.', 'success')
-    return redirect(url_for('ver_composicion', comp_id=obra_id))
+    if obra:
+        return redirect(url_for('ver_obra', slug=obra.slug))
+    return redirect(url_for('index'))
 
 
 # ============================================================
-# ADMINISTRACIÓN DE OBRAS: EDICIÓN Y BORRADO
+# ADMINISTRACIÓN DE OBRAS: CREACIÓN, EDICIÓN Y BORRADO
 # ============================================================
+def _clean_opt_str(val):
+    if val is None:
+        return None
+    s = val.strip()
+    return s if s else None
+
+
+def _populate_cancion_from_form(cancion: Cancion) -> None:
+    """Aplica y normaliza los campos del formulario administrativo sobre una instancia Cancion."""
+    cancion.titulo = (request.form.get('titulo') or '').strip()
+    cancion.musica = _clean_opt_str(request.form.get('musica'))
+    cancion.letra = _clean_opt_str(request.form.get('letra'))
+    cancion.adaptacion = _clean_opt_str(request.form.get('adaptacion'))
+    cancion.arreglo = _clean_opt_str(request.form.get('arreglo'))
+    cancion.idioma = _clean_opt_str(request.form.get('idioma'))
+    cancion.descripcion = _clean_opt_str(request.form.get('descripcion'))
+    cancion.audio = _clean_opt_str(request.form.get('audio'))
+    cancion.letras_acordes = _clean_opt_str(request.form.get('letras_acordes'))
+    cancion.partitura = _clean_opt_str(request.form.get('partitura'))
+    cancion.midi = _clean_opt_str(request.form.get('midi'))
+
+    tipo = _clean_opt_str(request.form.get('tipo'))
+    cancion.tipo = tipo if tipo in ('local', 'youtube_selectable') else (cancion.tipo or 'local')
+
+    cancion.youtube_video_embed = _clean_opt_str(request.form.get('youtube_video_embed'))
+    cancion.youtube_audio_embed = _clean_opt_str(request.form.get('youtube_audio_embed'))
+    cancion.interprete = _clean_opt_str(request.form.get('interprete'))
+
+    tipo_pdf = _clean_opt_str(request.form.get('tipo_pdf'))
+    if tipo_pdf in ('partitura', 'letras_acordes'):
+        cancion.tipo_pdf = tipo_pdf
+    elif not cancion.tipo_pdf:
+        cancion.tipo_pdf = 'partitura' if cancion.partitura else 'letras_acordes'
+
+    if 'letras_lrc' in request.form:
+        letras = lrc_to_letras(request.form.get('letras_lrc'))
+        cancion.letras_json = json.dumps(letras, ensure_ascii=False) if letras else None
+
+    dia = (request.form.get('dia') or '').strip()
+    mes = (request.form.get('mes') or '').strip()
+    anio = (request.form.get('anio') or '').strip()
+    cancion.dia = int(dia) if dia.isdigit() else None
+    cancion.mes = int(mes) if mes.isdigit() else None
+    cancion.anio = int(anio) if anio.isdigit() else None
+
+    processed_tags = [tag.strip() for tag in (request.form.get('tags') or '').split(',') if tag.strip()]
+    cancion.tags_json = json.dumps(processed_tags, ensure_ascii=False)
+
+    processed_categorias = [
+        normalize_category_name(cat)
+        for cat in (request.form.get('categorias') or '').split(',')
+        if cat.strip()
+    ]
+    cancion.categorias_json = json.dumps(processed_categorias, ensure_ascii=False)
+
+
+def _get_existing_taxonomy():
+    todas = Cancion.query.all()
+    todos_los_tags = sorted({t.strip() for c in todas for t in c.tags if t and t.strip()})
+    todas_las_categorias = sorted({cat.strip() for c in todas for cat in c.categorias if cat and cat.strip()})
+    return todos_los_tags, todas_las_categorias
+
+
+@app.route('/admin/nueva', methods=['GET', 'POST'])
+@login_required
+def nueva_cancion():
+    """Creación administrativa de una nueva obra en la base de datos y data.json."""
+    if request.method == 'POST':
+        max_id = db.session.query(db.func.max(Cancion.id)).scalar() or 0
+        nueva = Cancion(id=max_id + 1, titulo='', tipo='local', tipo_pdf='partitura')
+        _populate_cancion_from_form(nueva)
+        if not nueva.titulo:
+            flash('El título es obligatorio.', 'danger')
+        else:
+            db.session.add(nueva)
+            db.session.commit()
+            try:
+                write_catalog_json_atomic(Cancion.query.order_by(Cancion.id).all())
+                flash(f'Obra «{nueva.titulo}» creada con éxito.', 'success')
+            except Exception as exc:
+                flash(f'Guardada en BD, pero ocurrió un error al escribir data.json: {exc}', 'danger')
+            return redirect(url_for('ver_obra', slug=nueva.slug))
+
+    todos_los_tags, todas_las_categorias = _get_existing_taxonomy()
+    plantilla_vacia = Cancion(
+        titulo='',
+        musica='Felipe Rodríguez',
+        idioma='Español',
+        anio=datetime.datetime.now().year,
+        tipo='local',
+        tipo_pdf='partitura',
+        categorias_json=json.dumps(['Composición'], ensure_ascii=False),
+        tags_json='[]',
+    )
+    return render_template(
+        'edit_cancion.html',
+        cancion=plantilla_vacia,
+        is_new=True,
+        letras_lrc='',
+        todos_los_tags=todos_los_tags,
+        todas_las_categorias=todas_las_categorias,
+    )
+
+
 @app.route('/composicion/<int:comp_id>/edit', methods=['GET', 'POST'])
 @login_required
 def edit_cancion(comp_id):
-    """Edición completa de metadatos de una canción."""
-    cancion_a_editar = Cancion.query.get_or_404(comp_id)
+    """Edición completa de metadatos de una canción sin pérdida de campos."""
+    cancion_a_editar = db.session.get(Cancion, comp_id)
+    if not cancion_a_editar:
+        abort(404)
 
     if request.method == 'POST':
-        cancion_a_editar.titulo = request.form.get('titulo')
-        cancion_a_editar.musica = request.form.get('musica')
-        cancion_a_editar.letra = request.form.get('letra')
-        cancion_a_editar.adaptacion = request.form.get('adaptacion')
-        cancion_a_editar.arreglo = request.form.get('arreglo')
-        cancion_a_editar.idioma = request.form.get('idioma')
-        cancion_a_editar.descripcion = request.form.get('descripcion')
-        cancion_a_editar.audio = request.form.get('audio')
-        cancion_a_editar.letras_acordes = request.form.get('letras_acordes')
-        cancion_a_editar.partitura = request.form.get('partitura')
-        cancion_a_editar.midi = request.form.get('midi')
-        cancion_a_editar.tipo = request.form.get('tipo', 'local')
-        cancion_a_editar.youtube_video_embed = request.form.get('youtube_video_embed')
-        cancion_a_editar.youtube_audio_embed = request.form.get('youtube_audio_embed')
-        cancion_a_editar.interprete = request.form.get('interprete')
-        cancion_a_editar.tipo_pdf = request.form.get('tipo_pdf')
-        if 'letras_lrc' in request.form:
-            letras = lrc_to_letras(request.form.get('letras_lrc'))
-            cancion_a_editar.letras_json = json.dumps(letras, ensure_ascii=False) if letras else None
-
-        dia = request.form.get('dia')
-        mes = request.form.get('mes')
-        anio = request.form.get('anio')
-        cancion_a_editar.dia = int(dia) if dia and dia.isdigit() else None
-        cancion_a_editar.mes = int(mes) if mes and mes.isdigit() else None
-        cancion_a_editar.anio = int(anio) if anio and anio.isdigit() else None
-
-        processed_tags = [tag.strip() for tag in request.form.get('tags', '').split(',') if tag.strip()]
-        cancion_a_editar.tags_json = json.dumps(processed_tags)
-
-        processed_categorias = [cat.strip() for cat in request.form.get('categorias', '').split(',') if cat.strip()]
-        cancion_a_editar.categorias_json = json.dumps(processed_categorias)
-
-        # Sincronizar cambios también en data.json
-        try:
-            with open('data.json', 'r+', encoding='utf-8') as f:
-                data = json.load(f)
-                for i, c in enumerate(data):
-                    if c.get('id') == comp_id:
-                        data[i].update({
-                            'titulo': cancion_a_editar.titulo,
-                            'musica': cancion_a_editar.musica,
-                            'letra': cancion_a_editar.letra,
-                            'adaptacion': cancion_a_editar.adaptacion,
-                            'arreglo': cancion_a_editar.arreglo,
-                            'idioma': cancion_a_editar.idioma,
-                            'dia': cancion_a_editar.dia,
-                            'mes': cancion_a_editar.mes,
-                            'anio': cancion_a_editar.anio,
-                            'descripcion': cancion_a_editar.descripcion,
-                            'audio': cancion_a_editar.audio,
-                            'letras_acordes': cancion_a_editar.letras_acordes,
-                            'partitura': cancion_a_editar.partitura,
-                            'midi': cancion_a_editar.midi,
-                            'tipo': cancion_a_editar.tipo,
-                            'tags': processed_tags,
-                            'categorias': processed_categorias,
-                            'youtube_video_embed': cancion_a_editar.youtube_video_embed,
-                            'youtube_audio_embed': cancion_a_editar.youtube_audio_embed,
-                            'interprete': cancion_a_editar.interprete,
-                            'tipo_pdf': cancion_a_editar.tipo_pdf,
-                        })
-                        if 'letras_lrc' in request.form:
-                            if cancion_a_editar.letras:
-                                data[i]['letras'] = cancion_a_editar.letras
-                            else:
-                                data[i].pop('letras', None)
-                        break
-                f.seek(0)
-                json.dump(data, f, ensure_ascii=False, indent=4)
-                f.truncate()
-        except Exception as e:
-            flash(f'Error al guardar en data.json: {e}', 'danger')
-
+        _populate_cancion_from_form(cancion_a_editar)
         db.session.commit()
-        flash('Canción actualizada con éxito.', 'success')
-        return redirect(url_for('ver_composicion', comp_id=cancion_a_editar.id))
+        try:
+            write_catalog_json_atomic(Cancion.query.order_by(Cancion.id).all())
+            flash('Canción actualizada con éxito.', 'success')
+        except Exception as exc:
+            flash(f'Error al guardar en data.json: {exc}', 'danger')
+        return redirect(url_for('ver_obra', slug=cancion_a_editar.slug))
 
-    todas_las_canciones = Cancion.query.all()
-    todos_los_tags = sorted(list({t.strip() for c in todas_las_canciones for t in c.tags if t and t.strip()}))
-    todas_las_categorias = sorted(list({cat.strip() for c in todas_las_canciones for cat in c.categorias if cat and cat.strip()}))
-
+    todos_los_tags, todas_las_categorias = _get_existing_taxonomy()
     return render_template(
         'edit_cancion.html',
         cancion=cancion_a_editar,
+        is_new=False,
         letras_lrc=letras_to_lrc(cancion_a_editar.letras),
         todos_los_tags=todos_los_tags,
-        todas_las_categorias=todas_las_categorias
+        todas_las_categorias=todas_las_categorias,
     )
 
 
 @app.route('/api/letras/<int:comp_id>')
 def api_letras(comp_id):
     """Retorna en JSON la letra (sincronizada o plana) de una canción para el reproductor."""
-    cancion = Cancion.query.get_or_404(comp_id)
+    cancion = db.session.get(Cancion, comp_id)
+    if not cancion:
+        abort(404)
     return jsonify({
         'id': cancion.id,
+        'slug': cancion.slug,
         'titulo': cancion.titulo,
         'musica': cancion.musica,
         'letra_autor': cancion.letra,
-        'letras': cancion.letras
+        'letras': cancion.letras,
     })
 
 
 @app.route('/composicion/<int:comp_id>/delete', methods=['POST'])
 @login_required
 def delete_cancion(comp_id):
-    """Elimina una canción de la base de datos y de data.json."""
-    cancion_a_borrar = Cancion.query.get_or_404(comp_id)
+    """Elimina una canción de la base de datos y de data.json de forma consistente."""
+    cancion_a_borrar = db.session.get(Cancion, comp_id)
+    if not cancion_a_borrar:
+        abort(404)
 
-    try:
-        with open('data.json', 'r+', encoding='utf-8') as f:
-            data = json.load(f)
-            data_filtrada = [c for c in data if c.get('id') != comp_id]
-            f.seek(0)
-            json.dump(data_filtrada, f, ensure_ascii=False, indent=4)
-            f.truncate()
-    except Exception as e:
-        flash(f'Error al borrar de data.json: {e}', 'danger')
-
+    IdeaCancion.query.filter_by(cancion_id=comp_id).update({'cancion_id': None})
+    Comentario.query.filter_by(obra_id=comp_id).delete()
     db.session.delete(cancion_a_borrar)
     db.session.commit()
+
+    try:
+        write_catalog_json_atomic(Cancion.query.order_by(Cancion.id).all())
+    except Exception as exc:
+        flash(f'Error al actualizar data.json: {exc}', 'danger')
+
     flash('Canción eliminada correctamente.', 'success')
     return redirect(url_for('index'))
 
@@ -751,7 +1308,7 @@ def delete_cancion(comp_id):
 @login_required
 def admin_ideas():
     """Tablero Kanban de ideas y estados de composición."""
-    if not FEATURES['ideas_admin']:
+    if not FEATURES.get('ideas_admin'):
         abort(404)
     ideas = {
         'idea':  IdeaCancion.query.filter_by(estado='idea').order_by(IdeaCancion.titulo).all(),
@@ -759,7 +1316,7 @@ def admin_ideas():
         'lista': IdeaCancion.query.filter_by(estado='lista').order_by(IdeaCancion.titulo).all(),
     }
     canciones = Cancion.query.order_by(Cancion.titulo).all()
-    return render_template('admin/ideas.html', ideas=ideas, canciones=canciones)
+    return render_template('admin/ideas.html', ideas=ideas, canciones=canciones, page_context='ideas')
 
 
 @app.route('/admin/ideas/add', methods=['POST'])
@@ -777,13 +1334,28 @@ def admin_ideas_add():
 @app.route('/admin/ideas/<int:idea_id>/update', methods=['POST'])
 @login_required
 def admin_ideas_update(idea_id):
-    """Actualiza el estado o metadatos de una idea."""
-    idea = IdeaCancion.query.get_or_404(idea_id)
-    idea.estado = request.form.get('estado', idea.estado)
-    idea.titulo = request.form.get('titulo', idea.titulo).strip() or idea.titulo
-    idea.notas = request.form.get('notas', idea.notas or '').strip() or None
-    cid = request.form.get('cancion_id', '').strip()
-    idea.cancion_id = int(cid) if cid else None
+    """Actualiza el estado o metadatos de una idea preservando campos no enviados."""
+    idea = db.session.get(IdeaCancion, idea_id)
+    if not idea:
+        abort(404)
+
+    if 'estado' in request.form:
+        nuevo_estado = request.form.get('estado', '').strip()
+        if nuevo_estado in ('idea', 'mitad', 'lista'):
+            idea.estado = nuevo_estado
+
+    if 'titulo' in request.form:
+        nuevo_titulo = request.form.get('titulo', '').strip()
+        if nuevo_titulo:
+            idea.titulo = nuevo_titulo
+
+    if 'notas' in request.form:
+        idea.notas = request.form.get('notas', '').strip() or None
+
+    if 'cancion_id' in request.form:
+        cid = request.form.get('cancion_id', '').strip()
+        idea.cancion_id = int(cid) if cid.isdigit() else None
+
     db.session.commit()
     return redirect(url_for('admin_ideas'))
 
@@ -792,7 +1364,9 @@ def admin_ideas_update(idea_id):
 @login_required
 def admin_ideas_delete(idea_id):
     """Elimina una idea del tablero Kanban."""
-    idea = IdeaCancion.query.get_or_404(idea_id)
+    idea = db.session.get(IdeaCancion, idea_id)
+    if not idea:
+        abort(404)
     db.session.delete(idea)
     db.session.commit()
     return redirect(url_for('admin_ideas'))
@@ -807,7 +1381,7 @@ def cantamus_view():
     """Panel de preprocesamiento de partituras para Cantamus."""
     from scripts.cantamus_pipeline import get_recent_scores
     recent = get_recent_scores(limit=15)
-    return render_template('cantamus.html', recent_scores=recent)
+    return render_template('cantamus.html', recent_scores=recent, page_context='cantamus')
 
 
 @app.route('/cantamus/inspect', methods=['POST'])
@@ -838,13 +1412,14 @@ def cantamus_process():
 
     if uploaded_file and uploaded_file.filename:
         temp_dir = Path.home() / 'Downloads'
-        temp_upload = temp_dir / f"_upload_{uploaded_file.filename}"
+        temp_dir.mkdir(parents=True, exist_ok=True)
+        temp_upload = temp_dir / f"_upload_{Path(uploaded_file.filename).name}"
         uploaded_file.save(str(temp_upload))
         target_path = temp_upload
     elif filepath and os.path.exists(filepath):
         target_path = Path(filepath)
     else:
-        flash("No se proporcionó un archivo válido.", "error")
+        flash("No se proporcionó un archivo válido.", "danger")
         return redirect(url_for('cantamus_view'))
 
     try:
@@ -867,6 +1442,7 @@ def cantamus_process():
     fix_tenor = request.form.get('fix_tenor') == '1'
 
     downloads_dir = Path.home() / 'Downloads'
+    downloads_dir.mkdir(parents=True, exist_ok=True)
     clean_stem = re.sub(r'_Cantamus.*$', '', target_path.stem)
     out_file = downloads_dir / f"{clean_stem}_Cantamus.musicxml"
 
@@ -879,7 +1455,7 @@ def cantamus_process():
             rit_drop=rit_drop,
             rit_measures=rit_measures,
             keep_accompaniment=not solo_voces,
-            fix_tenor_breathing=fix_tenor
+            fix_tenor_breathing=fix_tenor,
         )
 
         if action_type == 'download':
@@ -887,14 +1463,13 @@ def cantamus_process():
                 str(out_file),
                 as_attachment=True,
                 download_name=out_file.name,
-                mimetype='application/vnd.recordare.musicxml+xml'
+                mimetype='application/vnd.recordare.musicxml+xml',
             )
-        else:
-            flash(f"✅ ¡Partitura procesada con éxito! Guardada en: {out_file}", "success")
-            return redirect(url_for('cantamus_view'))
+        flash(f"✅ ¡Partitura procesada con éxito! Guardada en: {out_file}", "success")
+        return redirect(url_for('cantamus_view'))
 
     except Exception as e:
-        flash(f"Error al procesar la partitura: {e}", "error")
+        flash(f"Error al procesar la partitura: {e}", "danger")
         return redirect(url_for('cantamus_view'))
     finally:
         if temp_upload and temp_upload.exists():
@@ -912,13 +1487,13 @@ def cantamus_mix():
     inst_file = request.files.get('inst_file')
 
     if not vocal_file or not inst_file or not vocal_file.filename or not inst_file.filename:
-        flash("Debes seleccionar ambos archivos de audio (voces e instrumental).", "error")
+        flash("Debes seleccionar ambos archivos de audio (voces e instrumental).", "danger")
         return redirect(url_for('cantamus_view'))
 
     try:
         from scripts.mezclar_audio import mezclar_cantamus_musesounds
     except Exception as e:
-        flash(f"Error al cargar módulo de mezcla de audio: {e}", "error")
+        flash(f"Error al cargar módulo de mezcla de audio: {e}", "danger")
         return redirect(url_for('cantamus_view'))
 
     try:
@@ -932,8 +1507,9 @@ def cantamus_mix():
         delay = 0
 
     temp_dir = Path.home() / 'Downloads'
-    vocal_temp = temp_dir / f"_temp_voces_{vocal_file.filename}"
-    inst_temp = temp_dir / f"_temp_inst_{inst_file.filename}"
+    temp_dir.mkdir(parents=True, exist_ok=True)
+    vocal_temp = temp_dir / f"_temp_voces_{Path(vocal_file.filename).name}"
+    inst_temp = temp_dir / f"_temp_inst_{Path(inst_file.filename).name}"
     clean_stem = re.sub(r'(_Cantamus|_voces|_vocal).*$', '', Path(vocal_file.filename).stem, flags=re.IGNORECASE)
     out_master = temp_dir / f"{clean_stem}_Master_MuseSounds_Cantamus.mp3"
 
@@ -946,20 +1522,20 @@ def cantamus_mix():
             instrumental_path=inst_temp,
             output_path=out_master,
             vocal_gain_db=gain,
-            vocal_delay_ms=delay
+            vocal_delay_ms=delay,
         )
 
         return send_file(
             str(out_master),
             as_attachment=True,
             download_name=out_master.name,
-            mimetype='audio/mpeg'
+            mimetype='audio/mpeg',
         )
     except Exception as e:
-        flash(f"Error al mezclar audios: {e}", "error")
+        flash(f"Error al mezclar audios: {e}", "danger")
         return redirect(url_for('cantamus_view'))
     finally:
-        for tmp in [vocal_temp, inst_temp]:
+        for tmp in (vocal_temp, inst_temp):
             if tmp.exists():
                 try:
                     tmp.unlink()
@@ -970,43 +1546,46 @@ def cantamus_mix():
 # ============================================================
 # INICIALIZACIÓN, MIGRACIONES Y SINCRONIZACIÓN AL ARRANQUE
 # ============================================================
-with app.app_context():
-    db.create_all()
+def initialize_database():
+    """Inicializa tablas, aplica migraciones ligeras y sincroniza desde data.json."""
+    with app.app_context():
+        db.create_all()
 
-    # Verificar/migrar columnas adicionales en PostgreSQL / SQLite
-    try:
-        from add_midi_column import add_midi_column_to_db
-        add_midi_column_to_db()
-    except Exception as e:
-        print(f"Nota columna midi/arreglo: {e}")
+        try:
+            from add_midi_column import add_midi_column_to_db
+            add_midi_column_to_db(app)
+        except Exception as e:
+            print(f"Nota migración columnas: {e}")
 
-    # Sincronizar catálogo desde data.json automáticamente al iniciar
-    try:
-        from sincronizar_canciones import sincronizar_canciones_desde_json
-        sincronizar_canciones_desde_json()
-    except Exception as e:
-        print(f"Error al sincronizar canciones automáticamente: {e}")
+        if os.environ.get('SKIP_AUTO_SYNC') != '1':
+            try:
+                from sincronizar_canciones import sincronizar_canciones_desde_json
+                sincronizar_canciones_desde_json(app)
+            except Exception as e:
+                print(f"Error al sincronizar canciones automáticamente: {e}")
 
-    # Semilla inicial para ideas si la tabla está vacía
-    if FEATURES['ideas_admin'] and IdeaCancion.query.count() == 0:
-        miserere = Cancion.query.filter(Cancion.titulo.ilike('%miserere%')).first()
-        profundis = Cancion.query.filter(Cancion.titulo.ilike('%profundis%')).first()
-        sembrador = Cancion.query.filter(Cancion.titulo.ilike('%sembrador%')).first()
-        eripe = Cancion.query.filter(Cancion.titulo.ilike('%eripe%')).first()
-        seeds = [
-            IdeaCancion(titulo='El Sembrador', estado='lista', cancion_id=sembrador.id if sembrador else None),
-            IdeaCancion(titulo='Miserere', estado='lista', cancion_id=miserere.id if miserere else None),
-            IdeaCancion(titulo='De Profundis', estado='lista', cancion_id=profundis.id if profundis else None),
-            IdeaCancion(titulo='Salmo 6 (Señor, no me reprendas en tu enojo)', estado='idea'),
-            IdeaCancion(titulo='Salmo 32 (Dichoso el que es absuelto)', estado='idea'),
-            IdeaCancion(titulo='Salmo 38 (Señor, no me reprendas enojado)', estado='idea'),
-            IdeaCancion(titulo='Salmo 102 (Bendice, alma mía, al Señor)', estado='idea'),
-            IdeaCancion(titulo='Salmo 143 (Señor, escucha mi oración)', estado='lista', cancion_id=eripe.id if eripe else None),
-        ]
-        for s in seeds:
-            db.session.add(s)
-        db.session.commit()
-        print("Ideas iniciales sembradas.")
+            if FEATURES.get('ideas_admin') and IdeaCancion.query.count() == 0:
+                miserere = Cancion.query.filter(Cancion.titulo.ilike('%miserere%')).first()
+                profundis = Cancion.query.filter(Cancion.titulo.ilike('%profundis%')).first()
+                sembrador = Cancion.query.filter(Cancion.titulo.ilike('%sembrador%')).first()
+                eripe = Cancion.query.filter(Cancion.titulo.ilike('%eripe%')).first()
+                seeds = [
+                    IdeaCancion(titulo='El Sembrador', estado='lista', cancion_id=sembrador.id if sembrador else None),
+                    IdeaCancion(titulo='Miserere', estado='lista', cancion_id=miserere.id if miserere else None),
+                    IdeaCancion(titulo='De Profundis', estado='lista', cancion_id=profundis.id if profundis else None),
+                    IdeaCancion(titulo='Salmo 6 (Señor, no me reprendas en tu enojo)', estado='idea'),
+                    IdeaCancion(titulo='Salmo 32 (Dichoso el que es absuelto)', estado='idea'),
+                    IdeaCancion(titulo='Salmo 38 (Señor, no me reprendas enojado)', estado='idea'),
+                    IdeaCancion(titulo='Salmo 102 (Bendice, alma mía, al Señor)', estado='idea'),
+                    IdeaCancion(titulo='Salmo 143 (Señor, escucha mi oración)', estado='lista', cancion_id=eripe.id if eripe else None),
+                ]
+                for s in seeds:
+                    db.session.add(s)
+                db.session.commit()
+                print("Ideas iniciales sembradas.")
+
+
+initialize_database()
 
 
 if __name__ == '__main__':

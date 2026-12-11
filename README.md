@@ -1,128 +1,104 @@
-# 🎶 Catálogo Musical Personal
+# 🎶 Catálogo Musical Personal — Felipe Rodríguez
 
-Un portafolio musical completo y extensible creado con Python y Flask para catalogar, reproducir y visualizar partituras y composiciones musicales.
+Un portafolio musical completo y extensible creado con Python y Flask para catalogar, reproducir y visualizar composiciones y arreglos musicales.
 
-### ➡️ [Ver Demo en Vivo en Render](https://mis-canciones.onrender.com/)
+### ➡️ [Ver Catálogo en Vivo](https://mis-canciones.onrender.com/)
 
 ---
 
 ## ✨ Características Principales
 
-- **Catálogo Unificado y Filtros:** 
-  - Muestra composiciones y arreglos juntos o en vistas dedicadas (`/composiciones`, `/arreglos`).
-  - Navegación jerárquica por etiquetas multinivel (`Categoría: Subcategoría: Subsubcategoría`).
-- **Visualizador Interactivo de Partituras (MusicXML):**
-  - Renderizado dinámico en el navegador usando **OpenSheetMusicDisplay (OSMD)**.
-  - Zoom interactivo, cambio de orientación (paginada vs. horizontal) y modo pantalla completa.
-  - **Selector de Instrumentos / Voces:** Permite silenciar o visualizar únicamente voces específicas (Soprano, Contralto, Tenor, Bajo, etc.).
-  - Carga diferida y soporte para partituras y hojas de acordes en PDF.
-- **Reproducción Multimedia Completa:**
-  - Audio local directo (archivos MP3).
-  - Reproductor embebido de YouTube (modo video o modo solo audio).
-  - Integración para pistas corales y stems (*Cantāmus*).
+- **Catálogo Unificado, Buscador Integral y Filtros en Vivo:**
+  - Navegación instantánea (SPA/PJAX) sin interrumpir la reproducción de audio.
+  - Búsqueda en tiempo real por título, compositor, cita bíblica, intérprete, etiquetas y versos de la letra.
+  - Filtrado combinable por tipo de obra (`Todas`, `Composiciones`, `Arreglos`) tanto en el catálogo general como dentro de cada lista/etiqueta.
+- **Reproductor Flotante con Letras Sincronizadas y Cola:**
+  - Audio MP3 local de alta fidelidad (320 kbps) con integración `MediaSession` (controles en pantalla de bloqueo y teclas multimedia).
+  - Cajón redimensionable de letras sincronizadas (formato LRC) con salto directo al verso al hacer clic.
+  - Cola de reproducción arrastrable (drag & drop), botones *Reproducir lista* y *Aleatorio*.
+- **Visualizador Interactivo de Partituras (MusicXML y PDF):**
+  - Renderizado dinámico en navegador con **OpenSheetMusicDisplay (OSMD)**: zoom, vista paginada u horizontal continua, pantalla completa y transposición por semitonos.
+  - Selector de familias instrumentales/vocales y presets de ensamble (*Tutti*, *Órgano y Coro*, *Cuerdas y Coro*, etc.).
+  - Visor integrado en alta resolución con **PDF.js** para partituras generales y hojas de letras y acordes, más descarga directa de particellas PDF, MP3, MIDI y MusicXML.
 - **Ordenamiento Inteligente y Canónico:**
-  - **Canónico Bíblico:** Ordena automáticamente libros de la Biblia por su secuencia canónica (Génesis a Apocalipsis) seguido de capítulo y versículo.
-  - **Canónico Litúrgico:** Secuencia litúrgica estándar (Adviento, Navidad, Cuaresma, Pascua, etc.) y partes fijas de la Santa Misa.
-  - **Alfabético y Cronológico:** Ordenamiento instantáneo en cliente y servidor.
-- **Navegación Persistente en Listas:**
-  - Menú lateral en la ficha de cada obra que preserva el contexto de la lista filtrada.
-  - Botones de "Anterior" y "Siguiente" sincronizados con el orden de búsqueda activo.
-- **Interacción y Administración:**
-  - Sistema de comentarios en cada obra.
-  - Panel administrativo protegido por contraseña.
-  - Tablero Kanban de ideas y proyectos musicales.
+  - **Canónico Bíblico:** Secuencia canónica de los 73 libros de la Biblia (Génesis a Apocalipsis) por libro, capítulo y versículo.
+  - **Canónico Litúrgico:** Tiempos del Año Litúrgico (Adviento a Tiempo Ordinario) y momentos del rito de la Santa Misa.
+  - **Cronológico y Alfabético:** Orden descendente por fecha completa con desempate alfabético.
+- **Administración y Pipeline Coral (*Cantāmus Studio*):**
+  - Creación y edición web de obras sincronizada atómicamente con `data.json`.
+  - Editor LRC integrado para letras sincronizadas.
+  - Tablero Kanban de ideas y proyectos musicales (`/admin/ideas`).
+  - Preprocesador y mezclador web/CLI para síntesis coral con IA en *Cantāmus* + *MuseSounds* (`/cantamus`).
 
 ---
 
-## 🏗️ Arquitectura Modular del Backend
-
-La aplicación sigue una arquitectura modular en capas para facilitar el mantenimiento y la extensibilidad:
+## 🏗️ Arquitectura del Proyecto
 
 ```
 mi_musica_app/
-├── app.py                     # Controlador Flask principal (rutas, endpoints y lifecycle)
+├── app.py                     # Controlador Flask principal (rutas, API, seguridad y ciclo de vida)
 ├── models.py                  # Modelos SQLAlchemy (Cancion, Comentario, IdeaCancion)
-├── constants.py               # Feature flags, mapeos canónicos de la Biblia y liturgias
-├── services/                  # Capa de lógica de negocio y utilidades desacopladas
-│   ├── __init__.py
-│   ├── tag_service.py         # Procesamiento, jerarquización (:) y breadcrumbs de tags
-│   └── catalog_service.py     # Búsquedas, ordenamiento canónico y listas de reproducción
+├── constants.py               # Feature flags (FEATURES), canon bíblico y órdenes litúrgicos
+├── services/                  # Capa desacoplada de lógica de negocio
+│   ├── catalog_service.py     # Búsqueda, intersección de filtros, orden canónico y escritura atómica JSON
+│   ├── tag_service.py         # Jerarquía multinivel (:), conteos y breadcrumbs de etiquetas
+│   ├── lyrics_service.py      # Conversión bidireccional entre formato LRC y JSON interno
+│   └── liturgy_service.py     # Base documental y repertorio para Formación Litúrgica
 ├── data.json                  # Catálogo canónico serializado (fuente de verdad portable)
-├── sincronizar_canciones.py   # Sincronización automática o manual data.json -> DB
-├── export_to_json.py          # Exportación DB -> data.json
-├── scripts/                   # Pipelines de procesamiento de audio y partituras
-│   ├── cantamus_pipeline.py   # Procesamiento de stems corales
-│   ├── mezclar_audio.py       # Mezclador automatizado
-│   └── audit_scores.py        # Auditoría de archivos MusicXML
-├── static/                    # Recursos estáticos (media MP3/MusicXML/PDF, CSS, JS)
-├── templates/                 # Plantillas Jinja2 HTML
-└── requirements.txt           # Dependencias de producción
+├── sincronizar_canciones.py   # Sincronización data.json -> Base de datos
+├── export_to_json.py          # Exportación segura Base de datos -> data.json
+├── scripts/                   # Pipelines de producción musical y utilidades
+│   ├── cantamus_pipeline.py   # Preprocesamiento de MusicXML/MSCZ para Cantāmus
+│   ├── mezclar_audio.py       # Mezcla y masterización Voces Cantāmus + MuseSounds
+│   └── extract_lyrics.py      # Extracción de tiempos LRC desde partituras MusicXML
+├── static/                    # Hoja de estilos (Claro/Oscuro) y medios (MP3, PDF, MusicXML, MIDI)
+├── templates/                 # Plantillas Jinja2 y componentes parciales
+├── tests/                     # Suite de pruebas automatizadas
+└── docs/                      # Documentación complementaria
 ```
+
+---
+
+## ⚙️ Feature Flags (`constants.py`)
+
+En `constants.py` puedes activar o desactivar funcionalidades de interfaz en cualquier momento cambiando su valor booleano en `FEATURES`:
+
+| Flag | Por defecto | Descripción |
+| :--- | :---: | :--- |
+| `floating_player` | `True` | Reproductor inferior persistente con letras y cola |
+| `category_pills` | `True` | Selector segmentado `Todas / Composiciones / Arreglos` |
+| `ideas_admin` | `True` | Tablero Kanban administrativo en `/admin/ideas` |
+| `cantamus` | `True` | Panel *Cantāmus Studio* en `/cantamus` (solo admin) |
+| `formacion_liturgica` | `False` | Portal de estudio litúrgico en `/formacion` |
+| `resource_badges_in_cards` | `True` | Íconos discretos de recursos (`🎼`, `📄`, `🎬`) y año en tarjetas |
+| `inline_lyrics_detail` | `True` | Acordeón desplegable para leer la letra completa en cada obra |
+| `playlist_play_all` | `True` | Botones `▶ Reproducir` y `🔀` en listas |
+| `keyboard_shortcuts` | `True` | Atajos rápidos (`/` buscar, `Espacio` play/pausa, `L` letra) |
 
 ---
 
 ## 🚀 Instalación y Ejecución Local
 
-### Prerrequisitos
-- Python 3.11 o superior.
-- Git.
-
-### Pasos
-
-1. **Clonar el repositorio:**
-   ```bash
-   git clone https://github.com/feliperodriguezborquez/mi_musica_app.git
-   cd mi_musica_app
-   ```
-
-2. **Crear y activar un entorno virtual:**
-   ```bash
+1. **Crear y activar el entorno virtual:**
+   ```powershell
    python -m venv .venv
-   # En Windows:
-   .venv\Scripts\activate
-   # En macOS / Linux:
-   source .venv/bin/activate
-   ```
-
-3. **Instalar dependencias:**
-   ```bash
+   .\.venv\Scripts\activate
    pip install -r requirements.txt
    ```
 
-4. **Configurar variables de entorno (opcional):**
-   Crea un archivo `.env` en la raíz:
+2. **Configurar variables de entorno (`.env`):**
    ```ini
    SECRET_KEY=clave_secreta_para_sesiones
-   ADMIN_PASSWORD=contraseña_para_panel_admin
-   # DATABASE_URL=sqlite:///comentarios.db  (por defecto usa SQLite local)
+   ADMIN_PASSWORD=contraseña_admin
    ```
 
-5. **Iniciar la aplicación:**
-   ```bash
+3. **Iniciar la aplicación:**
+   ```powershell
    python app.py
    ```
-   > Al iniciar, la aplicación crea las tablas en SQLite y ejecuta `sincronizar_canciones.py` para cargar automáticamente todas las obras desde `data.json`.
+   Abre **`http://127.0.0.1:5000`**.
 
-6. Abre tu navegador en **`http://127.0.0.1:5000`**.
-
----
-
-## 🏷️ Sistema de Etiquetas (Taxonomía)
-
-Las etiquetas de las canciones admiten jerarquías ilimitadas separadas por dos puntos (`:`). Esto permite navegación por carpetas y migas de pan automáticas en la interfaz:
-
-- `Cantos Bíblicos: Salmos: Salmos Penitenciales`
-- `Tiempos Litúrgicos: Cuaresma`
-- `Santa Misa: Comunión`
-- `Liturgia de las Horas: Laudes`
-
-Al seleccionar una categoría padre (ej. `Cantos Bíblicos`), se muestran tanto los cantos directos como las subcategorías navegables en botones interactivos.
-
----
-
-## 🛠️ Tecnologías
-
-- **Backend:** Python, Flask, Flask-SQLAlchemy
-- **Base de Datos:** SQLite (desarrollo local) / PostgreSQL (producción en Render)
-- **Frontend:** HTML5, CSS3 moderno, JavaScript Vanilla, [OpenSheetMusicDisplay (OSMD)](https://opensheetmusicDisplay.org/)
-- **Despliegue:** Render con Gunicorn
+4. **Ejecutar pruebas automatizadas:**
+   ```powershell
+   python -m unittest discover -s tests -v
+   ```

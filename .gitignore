@@ -1,30 +1,31 @@
-# Entorno virtual de Python
+# Entornos virtuales de Python
 venv/
 .venv/
 env/
 
-# Archivos de base de datos de SQLite
+# Instancia local y bases de datos SQLite
+instance/
 *.db
 *.sqlite3
-
-# Archivos de caché de Python
-__pycache__/
-*.pyc
-
-# Bases de datos de SQLite
-# *.db
 *.db-journal
-# Archivos de entorno con secretos
+
+# Caché de Python y pruebas
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Variables de entorno con secretos
 .env
 
-# Archivos de configuración de VS Code (opcional)
+# Configuración local de editores y sistema operativo
 .vscode/
-.env
-# Archivos de sistema operativo
+.idea/
 .DS_Store
 Thumbs.db
 
-# Archivos temporales de extracción MuseScore/MXL
+# Archivos temporales de extracción MuseScore / MXL
 score_style.mss
 audiosettings.json
 automation.json
