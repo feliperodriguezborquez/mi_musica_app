@@ -7212,7 +7212,9 @@ footer {
     display: block !important;
     text-align: center;
     overflow: auto !important;
-    touch-action: pan-x pan-y;
+    max-width: 100%;
+    box-sizing: border-box;
+    touch-action: pan-x pan-y pinch-zoom;
 }
 .pdf-render-canvas {
     display: block;
@@ -8211,14 +8213,247 @@ body > header nav a.nav-active::after {
 }
 @media (max-width: 520px) {
     .obra-hero-top {
+        flex-direction: row;
+        align-items: center;
+        gap: 10px;
+    }
+    .obra-hero-watermark {
+        width: 82px;
+        height: 68px;
+        flex-shrink: 0;
+    }
+}
+
+/* ============================================================
+   CONTENCIÓN ESTRICTA MÓVIL (CERO DESBORDAMIENTO HORIZONTAL Y ZOOM LIMPIO)
+   ============================================================ */
+html,
+body {
+    max-width: 100%;
+    overflow-x: clip;
+}
+main,
+#pjax-container {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+.container {
+    width: 100%;
+    max-width: 1200px;
+    min-width: 0;
+    box-sizing: border-box;
+}
+.detalle-obra,
+.obra-hero,
+.obra-hero-top,
+.obra-hero-main,
+.detalle-header,
+.detail-waveform-card,
+.obra-tabs-bar,
+.pdf-viewer-container,
+.pdf-controls,
+.filter-container,
+.filter-row-combined,
+.filter-row-right,
+.catalog-hero-bar,
+.cal-page-header,
+.cal-quick-pills,
+.cal-hero-card,
+.cal-repertoire-section,
+.seccion-lista {
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+@media (max-width: 768px) {
+    .container {
+        padding: 0 12px !important;
+    }
+    /* Cabecera compacta en móvil (2 filas limpias en lugar de 3) */
+    body > header {
+        padding: 0.52rem 0 !important;
+        margin-bottom: 1rem !important;
+    }
+    body > header nav {
+        gap: 8px !important;
+    }
+    body > header nav ul {
+        gap: 4px 6px !important;
+        justify-content: center;
+    }
+    body > header nav ul li > a {
+        padding: 4px 9px !important;
+        font-size: 0.82rem !important;
+    }
+    body > header nav ul li > a.header-auth-link {
+        padding: 4px 10px !important;
+        font-size: 0.78rem !important;
+    }
+    .header-icon-btn {
+        width: 32px !important;
+        height: 32px !important;
+    }
+
+    /* Portada y filtros sin desbordamiento */
+    .catalog-hero-bar {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+    }
+    .liturgia-today-strip {
+        max-width: 100%;
+        font-size: 0.82rem;
+    }
+    .filter-row-combined {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 10px !important;
+    }
+    .filter-separator {
+        display: none !important;
+    }
+    .category-pills-wrapper,
+    .sort-pills-wrapper {
+        width: 100%;
+        max-width: 100%;
+        justify-content: center;
+    }
+    .ui-polished .category-pill {
+        padding: 6px 12px !important;
+        font-size: 0.82rem !important;
+    }
+    .filter-row-right {
+        width: 100%;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .playlist-quick-actions {
+        max-width: 100%;
+        flex-wrap: wrap;
+        justify-content: center;
+        border-radius: 14px;
+    }
+    .playlist-quick-actions .btn-playlist-action {
+        padding: 6px 11px !important;
+        font-size: 0.80rem !important;
+    }
+    .ui-polished .tarjeta-obra,
+    .tarjeta-obra {
+        padding: 12px 14px !important;
+    }
+    .tarjeta-right-section {
+        width: 100%;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    /* Ficha de obra y visor PDF contenidos en 100% */
+    .detail-waveform-card {
+        gap: 10px !important;
+        padding: 9px 12px !important;
+        overflow: hidden;
+    }
+    .detail-wf-bars {
+        min-width: 0 !important;
+        overflow: hidden;
+        gap: 2px !important;
+    }
+    .detail-wf-bar:nth-child(even) {
+        display: none;
+    }
+    .detalle-obra {
+        padding: 16px 14px !important;
+        border-radius: 14px !important;
+    }
+    .detalle-header {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 8px !important;
+        margin-bottom: 14px !important;
+        padding-bottom: 12px !important;
+    }
+    .detalle-header-left,
+    .detalle-header-right {
+        width: 100%;
+        justify-content: flex-start !important;
+        gap: 6px !important;
+    }
+    .detalle-header .btn-volver-lista,
+    .detalle-header .btn-sidebar-trigger,
+    .detalle-header .btn-nav,
+    .detalle-header .btn-nav-disabled {
+        padding: 5px 10px !important;
+        font-size: 0.78rem !important;
+    }
+    .obra-tabs-bar {
+        overflow-x: auto;
+        flex-wrap: nowrap !important;
+        scrollbar-width: none;
+        gap: 6px !important;
+    }
+    .obra-tabs-bar::-webkit-scrollbar {
+        display: none;
+    }
+    .obra-tab-btn {
+        white-space: nowrap;
+        padding: 8px 10px !important;
+        font-size: 0.84rem !important;
+    }
+    .pdf-controls {
+        padding: 8px 10px !important;
+        gap: 8px !important;
+        justify-content: center !important;
+    }
+    .pdf-controls-group {
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 5px !important;
+    }
+    .pdf-btn {
+        padding: 5px 9px !important;
+        font-size: 0.78rem !important;
+    }
+    .scroll-buttons-container {
+        right: 10px !important;
+        opacity: 0.82;
+    }
+    .scroll-btn {
+        width: 34px !important;
+        height: 34px !important;
+        font-size: 0.8rem !important;
+    }
+
+    /* Calendario sin desbordamiento */
+    .cal-page-header {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 10px !important;
+    }
+    .cal-date-controls {
+        flex-wrap: wrap !important;
+        width: 100%;
+        justify-content: flex-start;
+    }
+    .cal-hero-card {
+        padding: 16px 14px !important;
+    }
+    .cal-hero-top {
         flex-direction: column;
         align-items: flex-start;
         gap: 8px;
     }
-    .obra-hero-watermark {
-        width: 124px;
-        height: 94px;
-        align-self: flex-end;
-        margin-top: -6px;
+    .cal-badges-row {
+        flex-wrap: wrap;
+    }
+
+    /* Listas: evitar separadores sueltos al hacer wrap */
+    .tag-separator,
+    .sub-tags-colon {
+        display: none;
     }
 }

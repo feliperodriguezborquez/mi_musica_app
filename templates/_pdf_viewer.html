@@ -110,6 +110,22 @@
             const ctx = canvas.getContext('2d');
             let pdfDoc = null, pageNum = 1, pageRendering = false, pageNumPending = null, currentRenderTask = null;
             let pdfZoomFactor = 1.0;
+            let cachedFitWidth = 0;
+            let lastViewportWidth = window.innerWidth;
+
+            function getFitWidth() {
+                // Medir ancho real disponible sin dejarse engañar por un canvas ya ampliado
+                const wrapperEl = container.querySelector('.pdf-canvas-wrapper');
+                const wrapperPad = window.innerWidth <= 768 ? 22 : 34;
+                const safeViewportMax = Math.max(240, window.innerWidth - (window.innerWidth <= 768 ? 56 : 96));
+                const boxW = wrapperEl && wrapperEl.clientWidth > 60 ? (wrapperEl.clientWidth - wrapperPad) : safeViewportMax;
+                const clamped = Math.max(240, Math.min(boxW, safeViewportMax, 950));
+                if (!cachedFitWidth || Math.abs(window.innerWidth - lastViewportWidth) > 12) {
+                    cachedFitWidth = clamped;
+                    lastViewportWidth = window.innerWidth;
+                }
+                return cachedFitWidth;
+            }
 
             function updateZoomDisplay() {
                 const zoomValEl = container.querySelector('.pdf-zoom-val');
@@ -123,10 +139,9 @@
                     try { currentRenderTask.cancel(); } catch(e) {}
                 }
                 pdfDoc.getPage(num).then(page => {
-                    // Medir siempre el contenedor externo fijo (nunca el ancho variable tras hacer zoom)
-                    const outerWidth = container.clientWidth > 50 ? (container.clientWidth - 36) : Math.min(950, window.innerWidth - 40);
+                    const fitWidth = getFitWidth();
                     const unscaled = page.getViewport({ scale: 1.0 });
-                    const baseScale = (outerWidth / unscaled.width) * pdfZoomFactor;
+                    const baseScale = (fitWidth / unscaled.width) * pdfZoomFactor;
 
                     const dpr = Math.min(2.0, Math.max(window.devicePixelRatio || 1, 1.5));
                     const displayViewport = page.getViewport({ scale: baseScale });
@@ -159,6 +174,13 @@
                 if (curEl) curEl.textContent = num;
                 updateZoomDisplay();
             }
+
+            window.addEventListener('resize', () => {
+                if (pdfDoc && Math.abs(window.innerWidth - lastViewportWidth) > 12) {
+                    cachedFitWidth = 0;
+                    if (!container.classList.contains('hidden')) renderPage(pageNum);
+                }
+            });
 
             let pdfLoadStarted = false;
 
