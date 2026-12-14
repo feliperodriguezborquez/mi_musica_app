@@ -47,7 +47,7 @@
                 </svg>
                 <span>{{ obra.titulo }}</span>
             </strong>
-            <span id="atril-wakelock-badge" class="atril-badge hidden" title="La pantalla permanecerá encendida">☀ Pantalla activa</span>
+            <span id="atril-wakelock-badge" class="atril-badge hidden" title="La pantalla permanecerá encendida">Pantalla activa</span>
         </div>
         <div class="atril-toolbar-actions">
             {% if obra.letras and obra.letras.lineas %}
@@ -110,7 +110,9 @@
         </div>
 
         {% if session.logged_in %}
-            <a href="{{ url_for('edit_cancion', comp_id=obra.id) }}" class="btn-editar" title="Editar obra">✏️</a>
+            <a href="{{ url_for('edit_cancion', comp_id=obra.id) }}" class="btn-editar" title="Editar obra" aria-label="Editar obra">
+                <svg class="btn-icon-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+            </a>
         {% endif %}
 
         <!-- Hero Editorial Unificado (Sin sobrecarga de cajas ni botones duplicados) -->
@@ -312,7 +314,10 @@
         <div id="panel-lyrics" class="obra-tab-panel {% if tabs_active and default_tab != 'panel-lyrics' %}tab-hidden{% endif %}">
             <details class="inline-lyrics-card" id="inline-lyrics-card" {% if tabs_active %}open{% endif %}>
                 <summary class="inline-lyrics-summary">
-                    <span>📜 Letra del Canto</span>
+                    <span class="btn-with-icon">
+                        <svg class="btn-icon-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+                        <span>Letra del Canto</span>
+                    </span>
                     <span class="inline-lyrics-caret">▾</span>
                 </summary>
                 <div class="inline-lyrics-content" id="inline-lyrics-content">
@@ -500,7 +505,7 @@
                     <h4>Partitura Interactiva</h4>
                 </div>
                 {% if not tabs_active %}
-                <button type="button" id="toggle-score-btn" class="btn-load-score">🎼 Mostrar Partitura Interactiva</button>
+                <button type="button" id="toggle-score-btn" class="btn-load-score">Mostrar Partitura Interactiva</button>
                 {% endif %}
 
                 <div id="score-content-container" class="{% if not tabs_active %}hidden{% endif %}">
@@ -536,8 +541,9 @@
 
                             {% if FEATURES.get('score_audio_sync', True) and obra.audio %}
                             <div class="osmd-ctrl-group">
-                                <button type="button" id="toggle-score-sync-btn" class="osmd-btn-pill osmd-sync-btn active" title="Resaltar compás actual sincronizado con el audio (clic en cualquier compás para saltar)">
-                                    🎯 Seguir audio
+                                <button type="button" id="toggle-score-sync-btn" class="osmd-btn-pill osmd-sync-btn active btn-with-icon" title="Resaltar compás actual sincronizado con el audio (clic en cualquier compás para saltar)">
+                                    <svg class="btn-icon-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
+                                    <span>Seguir audio</span>
                                 </button>
                                 <span id="osmd-measure-badge" class="osmd-measure-badge hidden">Compás 1</span>
                             </div>
@@ -557,7 +563,7 @@
                             </div>
                         </div>
                         {% if FEATURES.get('score_audio_sync', True) and obra.audio %}
-                        <div class="osmd-sync-hint">💡 Haz clic sobre cualquier compás de la partitura para escuchar desde ese punto.</div>
+                        <div class="osmd-sync-hint">Haz clic sobre cualquier compás de la partitura para escuchar desde ese punto.</div>
                         {% endif %}
                         <div id="osmd-container"></div>
                     </div>
@@ -1171,7 +1177,7 @@
                                         detailsEl.className = 'instr-filter-details';
                                         detailsEl.innerHTML = `
                                             <summary class="instr-filter-summary">
-                                                <span>🎛️ Voces e instrumentos individuales (${osmd.sheet.Instruments.length})</span>
+                                                <span>Voces e instrumentos individuales (${osmd.sheet.Instruments.length})</span>
                                                 <span class="instr-filter-caret">▾</span>
                                             </summary>
                                             <div class="instr-filter-body"></div>
@@ -1463,7 +1469,7 @@
                         const scoreContainer = document.getElementById('score-content-container');
                         const willShow = scoreContainer.classList.contains('hidden');
                         scoreContainer.classList.toggle('hidden', !willShow);
-                        this.textContent = willShow ? '🎼 Ocultar Partitura Interactiva' : '🎼 Mostrar Partitura Interactiva';
+                        this.textContent = willShow ? 'Ocultar Partitura Interactiva' : 'Mostrar Partitura Interactiva';
                         if (willShow && !scoreLoaded) {
                             loadAndRenderScore(false);
                         }
@@ -1504,11 +1510,11 @@
             {% if obra.youtube_video_embed or obra.youtube_audio_embed %}
             <div id="panel-video" class="obra-tab-panel {% if tabs_active and default_tab != 'panel-video' %}tab-hidden{% endif %}">
                 <div class="youtube-local-container">
-                    <h4>📹 Videos de YouTube</h4>
+                    <h4>Videos de YouTube</h4>
                     {% if obra.youtube_video_embed and obra.youtube_audio_embed %}
                         <div class="player-selection-buttons" style="margin-bottom: 15px;">
-                            <button type="button" class="player-button active" onclick="showLocalYtPlayer('video')">🎻 Arreglo Cuerdas (YouTube)</button>
-                            <button type="button" class="player-button" onclick="showLocalYtPlayer('audio')">🎹 Arreglo Órgano (YouTube)</button>
+                            <button type="button" class="player-button active" onclick="showLocalYtPlayer('video')">Arreglo Cuerdas (YouTube)</button>
+                            <button type="button" class="player-button" onclick="showLocalYtPlayer('audio')">Arreglo Órgano (YouTube)</button>
                         </div>
                         <div id="localYtVideoPlayer" class="embed-container">
                             {{ obra.youtube_video_embed | safe }}
@@ -1541,7 +1547,7 @@
         {% elif obra.tipo == 'youtube_selectable' %}
             <div id="panel-video" class="obra-tab-panel {% if tabs_active and default_tab != 'panel-video' %}tab-hidden{% endif %}">
             {% if obra.youtube_video_embed and obra.youtube_audio_embed and obra.youtube_video_embed != obra.youtube_audio_embed %}
-                <h4>📹 Videos de YouTube</h4>
+                <h4>Videos de YouTube</h4>
                 <div class="player-selection-buttons">
                     <button type="button" class="player-button active" onclick="showPlayer('audio')">Escuchar Canción</button>
                     <button type="button" class="player-button" onclick="showPlayer('video')">Ver Video</button>

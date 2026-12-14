@@ -54,7 +54,10 @@
                     <button type="button" class="chord-icon-btn" id="chord-font-down" title="Reducir tamaño de texto">A−</button>
                     <button type="button" class="chord-icon-btn" id="chord-font-up" title="Aumentar tamaño de texto">A+</button>
                 </div>
-                <button type="button" class="chord-icon-btn" id="chord-copy-btn" title="Copiar letra y acordes en este tono">📋 Copiar</button>
+                <button type="button" class="chord-icon-btn btn-with-icon" id="chord-copy-btn" title="Copiar letra y acordes en este tono">
+                    <svg class="btn-icon-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                    <span>Copiar</span>
+                </button>
             </div>
         </div>
 
@@ -84,7 +87,10 @@
                 <button type="button" class="pdf-btn pdf-zoom-btn pdf-zoom-in" title="Acercar">+</button>
             </div>
             <div class="pdf-controls-group">
-                <a href="{{ url_for('static', filename=obra.letras_acordes) }}" target="_blank" download class="pdf-btn pdf-open-btn" title="Descargar PDF">📥 Descargar</a>
+                <a href="{{ url_for('static', filename=obra.letras_acordes) }}" target="_blank" download class="pdf-btn pdf-open-btn btn-with-icon" title="Descargar PDF">
+                    <svg class="btn-icon-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    <span>Descargar</span>
+                </a>
             </div>
         </div>
         <div class="pdf-canvas-wrapper">
@@ -463,7 +469,7 @@
                 // Nota discreta si el PDF original especifica un cejillo de fábrica
                 if (origCapoNote) {
                     if (rawSheet.orig_capo) {
-                        origCapoNote.textContent = `📌 Nota del PDF original: estas posturas fueron escritas con cejillo en ${rawSheet.orig_capo}.º espacio.`;
+                        origCapoNote.textContent = `Nota del PDF original: estas posturas fueron escritas con cejillo en ${rawSheet.orig_capo}.º espacio.`;
                         origCapoNote.classList.remove('hidden');
                     } else {
                         origCapoNote.classList.add('hidden');
@@ -475,7 +481,7 @@
                 suggestedCapo = suggestion ? suggestion.fret : 0;
                 if (capoChip) {
                     if (suggestion && capoFret !== suggestion.fret) {
-                        capoChip.textContent = `💡 Sugerido: ${suggestion.fret}.º (${suggestion.shapeName})`;
+                        capoChip.textContent = `Sugerido: ${suggestion.fret}.º (${suggestion.shapeName})`;
                         capoChip.classList.remove('hidden');
                     } else {
                         capoChip.classList.add('hidden');

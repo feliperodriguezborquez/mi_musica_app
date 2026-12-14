@@ -31,13 +31,13 @@
                 {% if FEATURES.get('resource_badges_in_cards', True) %}
                 <div class="resource-indicators" aria-label="Recursos disponibles">
                     {% if obra.partitura %}
-                        <span class="resource-chip" title="Partitura interactiva disponible">🎼</span>
+                        <span class="resource-text-chip" title="Partitura interactiva disponible">Partitura</span>
                     {% endif %}
                     {% if obra.letras_acordes or obra.descargas %}
-                        <span class="resource-chip" title="{% if obra.tipo_pdf == 'partitura' %}Partitura PDF descargable{% else %}Letras y acordes PDF{% endif %}">📄</span>
+                        <span class="resource-text-chip" title="{% if obra.tipo_pdf == 'partitura' %}Partitura PDF descargable{% else %}Letras y acordes PDF{% endif %}">PDF</span>
                     {% endif %}
                     {% if obra.youtube_video_embed or obra.youtube_audio_embed %}
-                        <span class="resource-chip" title="Video / audio en YouTube">🎬</span>
+                        <span class="resource-text-chip" title="Video / audio en YouTube">Video</span>
                     {% endif %}
                 </div>
                 {% endif %}
@@ -97,7 +97,7 @@
                 <a href="{{ url_for('ver_tag', tag_name=dia.tiempo_tag) }}" class="cal-pill">{{ dia.tiempo }}</a>
                 <span class="cal-pill">Ciclo {{ dia.ciclo_dominical }} · Año {{ dia.ciclo_ferial }}</span>
                 {% if dia.ambito == 'Chile' %}
-                    <span class="cal-pill cal-pill-chile">🇨🇱 Propio de Chile</span>
+                    <span class="cal-pill cal-pill-chile">Propio de Chile</span>
                 {% endif %}
             </div>
         </div>
@@ -116,8 +116,8 @@
                 {% for st in dia.santoral %}
                     <div class="cal-saint-item">
                         <div class="cal-saint-header">
-                            <strong>🕊️ Santoral del día: {{ st.nombre }}</strong>
-                            <span class="cal-saint-scope">{{ '🇨🇱 Chile' if st.ambito == 'Chile' else 'Universal' }} · {{ st.grado }}</span>
+                            <strong>Santoral del día: {{ st.nombre }}</strong>
+                            <span class="cal-saint-scope">{{ 'Chile' if st.ambito == 'Chile' else 'Universal' }} · {{ st.grado }}</span>
                         </div>
                         {% if st.descripcion %}
                             <p>{{ st.descripcion }}</p>
@@ -136,7 +136,7 @@
                     {{ '✓' if dia.rubricas.aleluya else '✕' }} Aleluya
                 </span>
                 {% if dia.citas_dia %}
-                    <span class="cal-citations-label">📖 Textos clave: {{ dia.citas_dia | join(' · ') }}</span>
+                    <span class="cal-citations-label">Textos clave: {{ dia.citas_dia | join(' · ') }}</span>
                 {% endif %}
             </div>
             <p class="cal-rubric-note">{{ dia.rubricas.nota }}</p>
@@ -160,7 +160,7 @@
 
         <div id="song-list-container">
             {% if sugerencias.propios %}
-                <h4 class="cal-group-heading">✨ Propios del Día, Santoral y Lecturas ({{ sugerencias.propios | length }})</h4>
+                <h4 class="cal-group-heading">Propios del Día, Santoral y Lecturas ({{ sugerencias.propios | length }})</h4>
                 <div class="lista-composiciones">
                     {% for item in sugerencias.propios %}
                         {{ render_cal_song(item, loop.index) }}
@@ -169,7 +169,7 @@
             {% endif %}
 
             {% if sugerencias.tiempo %}
-                <h4 class="cal-group-heading">🕯️ Cantos para el Tiempo de {{ dia.tiempo }} ({{ sugerencias.tiempo | length }})</h4>
+                <h4 class="cal-group-heading">Cantos para el Tiempo de {{ dia.tiempo }} ({{ sugerencias.tiempo | length }})</h4>
                 <div class="lista-composiciones">
                     {% for item in sugerencias.tiempo %}
                         {{ render_cal_song(item, loop.index) }}
@@ -178,7 +178,7 @@
             {% endif %}
 
             {% if sugerencias.ordinario %}
-                <h4 class="cal-group-heading">⛪ Ordinario de la Misa según las rúbricas de hoy ({{ sugerencias.ordinario | length }})</h4>
+                <h4 class="cal-group-heading">Ordinario de la Misa según las rúbricas de hoy ({{ sugerencias.ordinario | length }})</h4>
                 <div class="lista-composiciones">
                     {% for item in sugerencias.ordinario %}
                         {{ render_cal_song(item, loop.index) }}
@@ -189,7 +189,7 @@
             {% if sugerencias.devocion_maria %}
                 <details class="cal-devotion-box">
                     <summary class="cal-devotion-summary">
-                        <span>🌹 Devoción popular paralela en Chile: <strong>Mes de María</strong> (8 nov – 8 dic, independiente del tiempo litúrgico)</span>
+                        <span>Devoción popular paralela en Chile: <strong>Mes de María</strong> (8 nov – 8 dic, independiente del tiempo litúrgico)</span>
                         <span class="cal-devotion-count">{{ sugerencias.devocion_maria | length }} cantos ▾</span>
                     </summary>
                     <div class="lista-composiciones cal-devotion-list">
