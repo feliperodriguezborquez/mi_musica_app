@@ -86,7 +86,7 @@ from services.transpose_service import (
     extract_chord_sheet_from_pdf,
 )
 from services.score_sync_service import get_calibrated_score_timeline
-from services.og_image_service import build_song_og_png, render_catalog_og_png
+from services.og_image_service import build_song_og_png, render_catalog_og_png, get_song_watermark_filename
 from services.liturgy_service import (
     get_all_areas,
     get_subvistas_momento,
@@ -120,6 +120,12 @@ def sort_categories_for_page(categories, page_context='default'):
     else:
         sorted_cats.sort(key=lambda x: (x != 'Arreglo', x != 'Composición'))
     return sorted_cats
+
+
+@app.template_filter('song_watermark_path')
+def song_watermark_path_filter(obra):
+    """Filtro de Jinja para obtener la ruta en static/ de la marca de agua de una obra."""
+    return get_song_watermark_filename(obra)
 
 
 _BUILD_DATE_CACHE = None

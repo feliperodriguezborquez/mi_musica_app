@@ -6,25 +6,30 @@
            data-slug="{{ obra.slug }}"
            {% if obra.audio %}data-audio="{{ url_for('static', filename=obra.audio) }}"{% endif %}
            data-title="{{ obra.titulo }}">
-            <div class="info-tarjeta">
-                <div class="song-title-with-number">
-                    <span class="song-number">{{ idx }}.</span>
-                    <h3>{{ obra.titulo }}</h3>
+            <div class="tarjeta-left-group">
+                <span class="song-card-seal" aria-hidden="true">
+                    <img src="{{ url_for('static', filename=(obra | song_watermark_path)) }}" alt="" loading="lazy" decoding="async">
+                </span>
+                <div class="info-tarjeta">
+                    <div class="song-title-with-number">
+                        <span class="song-number">{{ idx }}.</span>
+                        <h3>{{ obra.titulo }}</h3>
+                    </div>
+                    <p class="song-card-meta">
+                        <span>{{ obra.musica }}</span>
+                        {% if obra.letra and obra.letra != obra.musica and obra.letra|length <= 28 %}
+                            <span class="meta-dot">·</span>
+                            <span class="song-card-lyricist">{{ obra.letra }}</span>
+                        {% endif %}
+                        {% if FEATURES.get('resource_badges_in_cards', True) and obra.anio %}
+                            <span class="meta-dot">·</span>
+                            <span class="song-card-year">{{ obra.anio }}</span>
+                        {% endif %}
+                    </p>
+                    {% if hint %}
+                        <p class="song-match-hint">{{ hint }}</p>
+                    {% endif %}
                 </div>
-                <p class="song-card-meta">
-                    <span>{{ obra.musica }}</span>
-                    {% if obra.letra and obra.letra != obra.musica and obra.letra|length <= 28 %}
-                        <span class="meta-dot">·</span>
-                        <span class="song-card-lyricist">{{ obra.letra }}</span>
-                    {% endif %}
-                    {% if FEATURES.get('resource_badges_in_cards', True) and obra.anio %}
-                        <span class="meta-dot">·</span>
-                        <span class="song-card-year">{{ obra.anio }}</span>
-                    {% endif %}
-                </p>
-                {% if hint %}
-                    <p class="song-match-hint">{{ hint }}</p>
-                {% endif %}
             </div>
             <div class="tarjeta-right-section">
                 {% if FEATURES.get('resource_badges_in_cards', True) %}

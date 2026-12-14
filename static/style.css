@@ -1,14 +1,14 @@
 /* --- Paleta de Colores Premium --- */
 :root {
-    --color-principal: #b89020; /* Dorado envejecido satinado */
+    --color-principal: #946b23; /* Dorado litúrgico (oro viejo) */
     --color-fondo: #f5eedf;      /* Arena suave / Crema cálido de papel */
-    --color-boton-nav: #a27e1b;  /* Dorado oscuro sutil */
+    --color-boton-nav: #7c581b;  /* Dorado litúrgico oscuro sutil */
     --color-texto: #2d2b29;      /* Carbón cálido */
     --color-texto-secundario: #6e675f; /* Gris medio cálido */
-    --color-acento: #dcb33f;     /* Dorado brillante */
+    --color-acento: #b38632;     /* Dorado litúrgico brillante */
     --color-blanco: #fdfbf7;     /* Blanco marfil cálido (suave, no puro) */
     --color-tag-bg: #eadecc;     /* Fondo de etiqueta sutil */
-    --color-tag-texto: #8e6c13;  /* Texto de etiqueta */
+    --color-tag-texto: #6e4e17;  /* Texto de etiqueta */
     --color-borde: #e4d7c5;      /* Borde cálido */
     --color-fondo-secundario: #efe6d5;
     
@@ -29,11 +29,11 @@
     --color-texto: #eae3d9;      /* Crema suave */
     --color-texto-secundario: #9e978e; /* Gris claro cálido */
     --color-blanco: #2c2826;     /* Chocolate oscuro sedoso */
-    --color-principal: #cca42d;  /* Dorado envejecido ligeramente más luminoso */
+    --color-principal: #a8844c;  /* Dorado litúrgico satinado */
     --color-boton-nav: #3d3734;  
-    --color-acento: #e3bc48;     
+    --color-acento: #be9a5e;     
     --color-tag-bg: #3d3734;     
-    --color-tag-texto: #cca42d;  
+    --color-tag-texto: #a8844c;  
     --color-borde: #3f3936;      
     --color-fondo-secundario: #262220;
     
@@ -99,7 +99,7 @@ main, #pjax-container {
 }
 
 h1, h2, h3, h4, h5, h6, .brand-logo {
-    font-family: 'Lora', serif;
+    font-family: 'EB Garamond', Georgia, serif;
     font-weight: 700;
 }
 
@@ -410,7 +410,7 @@ footer p {
     color: var(--color-texto-secundario);
     font-size: 0.95rem;
     margin: 0;
-    font-family: 'Lora', serif;
+    font-family: 'EB Garamond', Georgia, serif;
 }
 
 /* Cajita de Metadata Compacta */
@@ -2135,7 +2135,7 @@ body:has(#floating-player:not(.hidden)) .btn-editar {
     border-bottom: 1px solid var(--color-borde);
     font-weight: bold;
     font-size: 1.1rem;
-    font-family: 'Lora', serif;
+    font-family: 'EB Garamond', Georgia, serif;
 }
 .fp-clear-queue-btn, #fp-clear-queue-btn {
     background: none;
@@ -3491,7 +3491,7 @@ details[open] > summary > .lit-tree-caret {
     flex-wrap: wrap;
 }
 .lit-parte-roman {
-    font-family: 'Lora', serif;
+    font-family: 'EB Garamond', Georgia, serif;
     font-weight: 600;
     font-size: 1rem;
     color: var(--color-texto-secundario);
@@ -3973,7 +3973,7 @@ details[open] > summary > .lit-tree-caret {
     margin: 0 0 10px 0;
     padding-left: 14px;
     border-left: 2px solid rgba(184, 144, 32, 0.55);
-    font-family: 'Lora', serif;
+    font-family: 'EB Garamond', Georgia, serif;
     font-style: italic;
     font-size: 0.91rem;
     line-height: 1.68;
@@ -4138,7 +4138,7 @@ details[open] > summary > .lit-tree-caret {
     margin: 0 0 10px 0;
     padding-left: 10px;
     border-left: 2px solid rgba(184, 144, 32, 0.55);
-    font-family: 'Lora', serif;
+    font-family: 'EB Garamond', Georgia, serif;
     font-style: italic;
     font-size: 0.81rem;
     line-height: 1.5;
@@ -4960,7 +4960,7 @@ details[open] > summary > .lit-tree-caret {
     padding: 16px 24px 20px;
     border-top: 1px solid var(--color-borde);
     text-align: center;
-    font-family: 'Lora', serif;
+    font-family: 'EB Garamond', Georgia, serif;
     font-size: 0.98rem;
     line-height: 1.65;
     color: var(--color-texto);
@@ -5900,7 +5900,7 @@ nav ul li > a.header-admin-pill {
     line-height: 1.25;
 }
 .cs-lyric {
-    font-family: 'Lora', Georgia, serif;
+    font-family: 'EB Garamond', Georgia, serif;
     font-size: 1.04em;
     color: var(--color-texto);
     margin: 0 0 4px 0;
@@ -6174,7 +6174,7 @@ nav ul li > a.header-admin-pill {
     color: #fff;
 }
 .cal-upcoming-title {
-    font-family: 'Lora', serif;
+    font-family: 'EB Garamond', Georgia, serif;
     font-weight: 700;
     font-size: 0.95rem;
     line-height: 1.3;
@@ -6677,7 +6677,7 @@ body.modo-atril-active .detail-waveform-card {
     font-style: italic;
 }
 .cs-lyric {
-    font-family: 'Lora', Georgia, serif;
+    font-family: 'EB Garamond', Georgia, serif;
     font-size: 1.03em;
     line-height: 1.42;
     color: var(--color-texto);
@@ -6734,51 +6734,57 @@ body.modo-atril-active .detail-waveform-card {
    ========================================================================== */
 
 :root {
-    --color-principal: #997212;
-    --color-acento: #b2871a;
+    --color-principal: #c49a2c;
+    --color-acento: #d4aa38;
     --color-on-principal: #ffffff;
-    --color-fondo: #f6f2e8;
-    --color-fondo-secundario: #ece5d6;
+    --color-olivo: #2c5236;
+    --color-olivo-bg: rgba(44, 82, 54, 0.10);
+    --color-olivo-borde: rgba(44, 82, 54, 0.34);
+    --color-fondo: #f7f4ee;
+    --color-fondo-secundario: #f1ede4;
     --color-blanco: #ffffff;
-    --color-boton-nav: rgba(153, 114, 18, 0.09);
-    --color-texto: #1e1c19;
-    --color-texto-secundario: #5c554c;
-    --color-tag-bg: #f0e9da;
-    --color-tag-texto: #765508;
-    --color-borde: #ded5c3;
+    --color-boton-nav: rgba(196, 154, 44, 0.11);
+    --color-texto: #201f1d;
+    --color-texto-secundario: #625f58;
+    --color-tag-bg: #f3ede0;
+    --color-tag-texto: #8e6c14;
+    --color-borde: #e4ded1;
 
-    --color-header-bg: rgba(251, 249, 243, 0.94);
-    --color-header-texto: #1e1c19;
+    --color-header-bg: rgba(255, 255, 255, 0.94);
+    --color-header-texto: #201f1d;
     --color-header-btn-bg: transparent;
-    --color-footer-bg: #ebe4d5;
-    --color-footer-texto: #5c554c;
+    --color-footer-bg: #eee9de;
+    --color-footer-texto: #5e5a53;
     --color-btn-bg: var(--color-principal);
     --color-btn-texto: var(--color-on-principal);
     --color-btn-borde: transparent;
 }
 
 [data-theme="dark"] {
-    --color-fondo: #131211;
-    --color-blanco: #1c1b19;
-    --color-fondo-secundario: #252320;
-    --color-texto: #f3efe7;
-    --color-texto-secundario: #a8a095;
-    --color-principal: #dfb84a;
+    --color-fondo: #0a0a0b;
+    --color-blanco: #141416;
+    --color-fondo-secundario: #1c1c1f;
+    --color-texto: #f2f0ec;
+    --color-texto-secundario: #9b9da3;
+    --color-principal: #e2ba4f;
     --color-acento: #ecc965;
-    --color-on-principal: #161410;
-    --color-boton-nav: rgba(223, 184, 74, 0.12);
-    --color-tag-bg: #282521;
-    --color-tag-texto: #e7c564;
-    --color-borde: #34302b;
+    --color-on-principal: #141416;
+    --color-olivo: #77ab84;
+    --color-olivo-bg: rgba(119, 171, 132, 0.13);
+    --color-olivo-borde: rgba(119, 171, 132, 0.36);
+    --color-boton-nav: rgba(226, 186, 79, 0.12);
+    --color-tag-bg: #1e1c17;
+    --color-tag-texto: #ecc965;
+    --color-borde: #2a2a2e;
 
-    --color-header-bg: rgba(21, 20, 18, 0.94);
-    --color-header-texto: #f3efe7;
+    --color-header-bg: rgba(14, 14, 16, 0.94);
+    --color-header-texto: #f2f0ec;
     --color-header-btn-bg: transparent;
-    --color-footer-bg: #171614;
-    --color-footer-texto: #9b9388;
-    --color-btn-bg: #26231f;
-    --color-btn-texto: #f3efe7;
-    --color-btn-borde: #3b3630;
+    --color-footer-bg: #0f0f11;
+    --color-footer-texto: #9b9da3;
+    --color-btn-bg: #1c1c1f;
+    --color-btn-texto: #f2f0ec;
+    --color-btn-borde: #2e2e33;
 }
 
 /* Regla global autoritativa para elementos ocultos */
@@ -6988,9 +6994,10 @@ footer {
 }
 .detalle-obra h2.obra-hero-title {
     justify-content: flex-start !important;
-    font-size: 2.05rem !important;
+    font-family: 'EB Garamond', Georgia, serif !important;
+    font-size: 2.38rem !important;
     margin: 0 0 6px 0 !important;
-    line-height: 1.2;
+    line-height: 1.14;
 }
 .obra-credits-line {
     margin: 0 0 6px 0;
@@ -7001,7 +7008,10 @@ footer {
 }
 .obra-hero .song-subtitle {
     margin: 2px 0 0 0;
-    font-size: 0.95rem;
+    font-family: 'EB Garamond', Georgia, serif;
+    font-style: italic;
+    font-size: 1.12rem;
+    line-height: 1.45;
 }
 .detail-waveform-card {
     margin: 2px 0 4px 0 !important;
@@ -7045,9 +7055,9 @@ footer {
 }
 .obra-tab-btn.active {
     background: transparent !important;
-    color: var(--color-texto) !important;
+    color: var(--color-olivo) !important;
     font-weight: 700 !important;
-    border-bottom-color: var(--color-principal) !important;
+    border-bottom-color: var(--color-olivo) !important;
     box-shadow: none !important;
 }
 .obra-tab-expand-all {
@@ -7230,26 +7240,23 @@ footer {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 36px;
-    height: 36px;
+    width: 40px;
+    height: 40px;
     color: var(--color-principal);
     flex-shrink: 0;
-    border-radius: 10px;
-    box-shadow: 0 2px 8px rgba(153, 114, 18, 0.18);
-    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease, box-shadow 0.2s ease;
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease;
 }
 [data-theme="dark"] .brand-mark {
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.38);
+    box-shadow: none;
 }
 .brand-logo:hover .brand-mark {
     transform: translateY(-1px);
     color: var(--color-acento);
-    box-shadow: 0 4px 12px rgba(153, 114, 18, 0.28);
 }
 .brand-mark-svg {
     display: block;
-    width: 36px;
-    height: 36px;
+    width: 40px;
+    height: 40px;
 }
 .brand-wordmark {
     display: flex;
@@ -7259,7 +7266,7 @@ footer {
     gap: 2px;
 }
 .brand-title {
-    font-family: 'Lora', Georgia, serif;
+    font-family: 'EB Garamond', Georgia, serif;
     font-weight: 700;
     font-size: 1.24rem;
     letter-spacing: -0.015em;
@@ -7296,9 +7303,9 @@ footer {
     gap: 5px;
     padding: 3px 10px;
     border-radius: 999px;
-    border: 1px solid var(--color-borde);
-    background: var(--color-fondo-secundario);
-    color: var(--color-texto-secundario);
+    border: 1px solid var(--color-olivo-borde);
+    background: var(--color-olivo-bg);
+    color: var(--color-olivo);
     font-family: 'Inter', sans-serif;
     font-size: 0.76rem;
     font-weight: 600;
@@ -7308,9 +7315,14 @@ footer {
 .obra-meta-trigger:hover,
 .obra-meta-popover-wrap:hover .obra-meta-trigger,
 .obra-meta-popover-wrap.is-pinned .obra-meta-trigger {
-    border-color: var(--color-principal);
-    color: var(--color-tag-texto);
-    background: var(--color-tag-bg);
+    border-color: var(--color-olivo);
+    color: #ffffff;
+    background: var(--color-olivo);
+}
+[data-theme="dark"] .obra-meta-trigger:hover,
+[data-theme="dark"] .obra-meta-popover-wrap:hover .obra-meta-trigger,
+[data-theme="dark"] .obra-meta-popover-wrap.is-pinned .obra-meta-trigger {
+    color: #0e1410;
 }
 .obra-meta-popover-card {
     position: absolute;
@@ -7737,8 +7749,8 @@ footer {
     }
     .brand-mark,
     .brand-mark-svg {
-        width: 32px;
-        height: 32px;
+        width: 34px;
+        height: 34px;
     }
     .obra-meta-popover-card {
         position: fixed;
@@ -7881,4 +7893,181 @@ footer {
 }
 @media (max-width: 480px) {
     .fp-queue-dropdown { width: 100vw; }
+}
+
+/* ============================================================
+   INTEGRACIÓN DE GRABADOS LITÚRGICOS (OPCIÓN A + OPCIÓN C1)
+   E ÍCONOS MONOCROMO/DORADO EN FICHA DE OBRA
+   ============================================================ */
+:root {
+    --wm-hero-filter: brightness(1.06) saturate(1.48) contrast(1.08);
+    --wm-hero-opacity: 0.54;
+    --wm-seal-filter: brightness(1.02) saturate(1.50) contrast(1.08);
+    --wm-seal-opacity: 0.94;
+}
+[data-theme="dark"] {
+    --wm-hero-filter: brightness(2.10) saturate(1.24) contrast(1.06);
+    --wm-hero-opacity: 0.48;
+    --wm-seal-filter: brightness(2.12) saturate(1.26) contrast(1.06);
+    --wm-seal-opacity: 0.92;
+}
+
+/* Detalles secundarios en Olivo eclesial (nítido en claro y luminoso en negro puro) */
+.song-number {
+    color: var(--color-tag-texto);
+}
+.ui-polished .categoria-tag,
+.categoria-tag {
+    color: var(--color-olivo) !important;
+    background: var(--color-olivo-bg) !important;
+    border-color: var(--color-olivo-borde) !important;
+}
+.obra-ficha-tag {
+    color: var(--color-olivo);
+    background: var(--color-olivo-bg);
+    border-color: var(--color-olivo-borde);
+}
+.obra-ficha-tag:hover {
+    background: var(--color-olivo);
+    color: #ffffff;
+    border-color: var(--color-olivo);
+}
+[data-theme="dark"] .obra-ficha-tag:hover {
+    color: #0e1410;
+}
+.sidebar-song-item.active {
+    border-left: 3px solid var(--color-olivo);
+    background: var(--color-olivo-bg);
+}
+header::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 2px;
+    background: linear-gradient(90deg, var(--color-principal) 0%, var(--color-principal) 62%, var(--color-olivo) 90%, transparent 100%);
+    opacity: 0.72;
+    pointer-events: none;
+}
+
+/* Botones con ícono SVG monocromo / dorado (Modo Atril y Compartir) */
+.btn-with-icon,
+.atril-title-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.btn-icon-svg {
+    flex-shrink: 0;
+    color: var(--color-principal);
+    opacity: 0.92;
+    transition: transform 0.15s ease, color 0.15s ease;
+}
+.btn-with-icon:hover .btn-icon-svg {
+    color: currentColor;
+}
+
+/* Opción A · Grabado flotante a la derecha del Hero editorial */
+.obra-hero-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+}
+.obra-hero-top .obra-hero-main {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.obra-hero-watermark {
+    flex: 0 0 auto;
+    width: 210px;
+    height: 158px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    user-select: none;
+}
+.obra-hero-watermark img {
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    opacity: var(--wm-hero-opacity);
+    filter: var(--wm-hero-filter);
+    transition: opacity 0.25s ease, filter 0.25s ease;
+}
+
+/* Opción C1 · Mini-sello ilustrado a la izquierda de cada fila del catálogo */
+.tarjeta-left-group {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+.song-card-seal {
+    width: 46px;
+    height: 46px;
+    border-radius: 10px;
+    background: var(--color-fondo-secundario);
+    border: 1px solid var(--color-borde);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 5px;
+    flex-shrink: 0;
+    overflow: hidden;
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+.song-card-seal img {
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    opacity: var(--wm-seal-opacity);
+    filter: var(--wm-seal-filter);
+    transition: transform 0.2s ease, opacity 0.2s ease;
+}
+.tarjeta-obra:hover .song-card-seal {
+    border-color: var(--color-acento);
+}
+.tarjeta-obra:hover .song-card-seal img {
+    transform: scale(1.05);
+}
+
+@media (max-width: 768px) {
+    .obra-hero-top {
+        gap: 14px;
+    }
+    .obra-hero-watermark {
+        width: 112px;
+        height: 92px;
+    }
+    .tarjeta-left-group {
+        width: 100%;
+        gap: 12px;
+    }
+    .song-card-seal {
+        width: 40px;
+        height: 40px;
+        padding: 4px;
+        border-radius: 9px;
+    }
+}
+@media (max-width: 520px) {
+    .obra-hero-top {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+    }
+    .obra-hero-watermark {
+        width: 124px;
+        height: 94px;
+        align-self: flex-end;
+        margin-top: -6px;
+    }
 }

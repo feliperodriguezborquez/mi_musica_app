@@ -40,7 +40,13 @@
     <!-- Barra superior exclusiva del Modo Atril / Cancionero -->
     <div id="atril-toolbar" class="atril-toolbar hidden" role="region" aria-label="Controles de Modo Atril">
         <div class="atril-toolbar-left">
-            <strong>📖 {{ obra.titulo }}</strong>
+            <strong class="atril-title-inline">
+                <svg class="btn-icon-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H10a2 2 0 0 1 2 2v15a1.5 1.5 0 0 0-1.5-1.5H4.5A2.5 2.5 0 0 0 2 21V5.5z"/>
+                    <path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H14a2 2 0 0 0-2 2v15a1.5 1.5 0 0 1 1.5-1.5h6A2.5 2.5 0 0 1 22 21V5.5z"/>
+                </svg>
+                <span>{{ obra.titulo }}</span>
+            </strong>
             <span id="atril-wakelock-badge" class="atril-badge hidden" title="La pantalla permanecerá encendida">☀ Pantalla activa</span>
         </div>
         <div class="atril-toolbar-actions">
@@ -67,18 +73,27 @@
             </div>
             <div class="detalle-header-right">
                 {% if FEATURES.get('modo_cancionero', True) and (obra.letras or obra.letras_acordes or obra.partitura) %}
-                <button type="button" id="enter-atril-btn" class="btn-volver-lista" title="Vista limpia para cantar o tocar sin que se apague la pantalla">
-                    📖 Modo Atril
+                <button type="button" id="enter-atril-btn" class="btn-volver-lista btn-with-icon" title="Vista limpia para cantar o tocar sin que se apague la pantalla">
+                    <svg class="btn-icon-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H10a2 2 0 0 1 2 2v15a1.5 1.5 0 0 0-1.5-1.5H4.5A2.5 2.5 0 0 0 2 21V5.5z"/>
+                        <path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H14a2 2 0 0 0-2 2v15a1.5 1.5 0 0 1 1.5-1.5h6A2.5 2.5 0 0 1 22 21V5.5z"/>
+                    </svg>
+                    <span>Modo Atril</span>
                 </button>
                 {% endif %}
 
                 <button type="button"
-                        class="btn-volver-lista js-share-trigger"
+                        class="btn-volver-lista btn-with-icon js-share-trigger"
                         data-share-title="{{ obra.titulo }} — {{ obra.musica or 'Felipe Rodríguez' }}"
                         data-share-text="Escucha «{{ obra.titulo }}» en el catálogo musical:"
                         data-share-url="{{ url_for('ver_obra', slug=obra.slug, _external=True) }}"
                         title="Compartir enlace de esta obra por WhatsApp">
-                    📤 Compartir
+                    <svg class="btn-icon-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/>
+                        <polyline points="16 6 12 2 8 6"/>
+                        <line x1="12" y1="2" x2="12" y2="15"/>
+                    </svg>
+                    <span>Compartir</span>
                 </button>
 
                 {% if prev_song_url %}
@@ -100,6 +115,7 @@
 
         <!-- Hero Editorial Unificado (Sin sobrecarga de cajas ni botones duplicados) -->
         <header class="obra-hero">
+            <div class="obra-hero-top">
             <div class="obra-hero-main">
                 <h2 class="obra-hero-title">{{ obra.titulo }}</h2>
 
@@ -202,6 +218,10 @@
                 {% if obra.descripcion %}
                     <p class="song-subtitle">{{ obra.descripcion }}</p>
                 {% endif %}
+            </div>
+            <div class="obra-hero-watermark" aria-hidden="true">
+                <img src="{{ url_for('static', filename=(obra | song_watermark_path)) }}" alt="" loading="eager" decoding="async">
+            </div>
             </div>
 
             {% if obra.audio %}

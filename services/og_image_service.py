@@ -1,16 +1,25 @@
 """
 Servicio generador de tarjetas gráficas OpenGraph (1200x630 PNG) para compartir por WhatsApp y redes sociales.
-Utiliza una retícula editorial balanceada en 3 franjas (cabecera, bloque central centrado ópticamente y colofón inferior)
-con estética de edición musical sacra (pergamino cálido, doble filete dorado con esquineros y pentagrama sutil).
+Renderizado con supersampling 2x (2400x1260 -> LANCZOS 1200x630) para curvas vectoriales nítidas:
+- Estética editorial luminosa en pergamino cálido con logo L2 (guitarra + tetragrama gregoriano).
+- Marca de agua temática flotante según los tags litúrgicos de cada obra (sin borde circular delimitador).
+- Jerarquía clara: título protagonista, descripción, créditos apilados (Música / Letra / Arreglo),
+  recursos con íconos vectoriales a la izquierda y lista litúrgica a la derecha.
 """
 
 import functools
 import io
+import math
 import os
-from typing import List, Optional, Tuple
+import unicodedata
+from typing import List, Optional, Sequence, Tuple
+
 from PIL import Image, ImageDraw, ImageFont
 
 
+# ============================================================
+# UTILIDADES DE FUENTES Y GEOMETRÍA BÉZIER
+# ============================================================
 def _find_font_path(candidates: List[str]) -> Optional[str]:
     search_dirs = [
         r"C:\Windows\Fonts",
@@ -28,7 +37,7 @@ def _find_font_path(candidates: List[str]) -> Optional[str]:
     return None
 
 
-@functools.lru_cache(maxsize=32)
+@functools.lru_cache(maxsize=48)
 def _load_font(kind: str, size: int) -> ImageFont.FreeTypeFont:
     font_candidates = {
         "serif_bold": ["georgiab.ttf", "timesbd.ttf", "DejaVuSerif-Bold.ttf", "LiberationSerif-Bold.ttf"],
@@ -46,7 +55,48 @@ def _load_font(kind: str, size: int) -> ImageFont.FreeTypeFont:
     return ImageFont.load_default()
 
 
-def _wrap_text(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.ImageFont, max_width: int, max_lines: int = 3) -> List[str]:
+def _cubic_bezier(
+    p0: Tuple[float, float],
+    p1: Tuple[float, float],
+    p2: Tuple[float, float],
+    p3: Tuple[float, float],
+    steps: int = 24,
+) -> List[Tuple[float, float]]:
+    pts: List[Tuple[float, float]] = []
+    for i in range(steps + 1):
+        t = i / steps
+        mt = 1.0 - t
+        x = (mt**3) * p0[0] + 3 * (mt**2) * t * p1[0] + 3 * mt * (t**2) * p2[0] + (t**3) * p3[0]
+        y = (mt**3) * p0[1] + 3 * (mt**2) * t * p1[1] + 3 * mt * (t**2) * p2[1] + (t**3) * p3[1]
+        pts.append((x, y))
+    return pts
+
+
+def _draw_smooth_polyline(
+    draw: ImageDraw.ImageDraw,
+    pts: Sequence[Tuple[float, float]],
+    color: Tuple[int, ...],
+    width: float,
+    closed: bool = False,
+) -> None:
+    if len(pts) < 2:
+        return
+    w = max(1, int(round(width)))
+    seq = list(pts) + ([pts[0]] if closed else [])
+    draw.line(seq, fill=color, width=w, joint="curve")
+    r = width / 2.0
+    if not closed and r >= 1.0:
+        for px, py in (pts[0], pts[-1]):
+            draw.ellipse([px - r, py - r, px + r, py + r], fill=color)
+
+
+def _wrap_text(
+    draw: ImageDraw.ImageDraw,
+    text: str,
+    font: ImageFont.ImageFont,
+    max_width: int,
+    max_lines: int = 2,
+) -> List[str]:
     words = (text or "").split()
     if not words:
         return []
@@ -75,202 +125,731 @@ def _wrap_text(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.ImageFont, 
     return lines
 
 
-def _draw_musical_emblem(draw: ImageDraw.ImageDraw, x: int, y: int, size: int = 50) -> None:
-    """Dibuja el emblema cuadrado dorado con doble corchea de Mis Canciones."""
-    draw.rounded_rectangle([x, y, x + size, y + size], radius=12, fill=(184, 144, 32))
-    ivory = (253, 251, 247)
-    s = size / 58.0
-    draw.ellipse([x + int(12 * s), y + int(35 * s), x + int(25 * s), y + int(46 * s)], fill=ivory)
-    draw.ellipse([x + int(32 * s), y + int(31 * s), x + int(45 * s), y + int(42 * s)], fill=ivory)
-    draw.rectangle([x + int(22 * s), y + int(16 * s), x + int(25 * s), y + int(40 * s)], fill=ivory)
-    draw.rectangle([x + int(42 * s), y + int(12 * s), x + int(45 * s), y + int(36 * s)], fill=ivory)
-    draw.polygon([
-        (x + int(22 * s), y + int(15 * s)),
-        (x + int(45 * s), y + int(11 * s)),
-        (x + int(45 * s), y + int(18 * s)),
-        (x + int(22 * s), y + int(22 * s)),
-    ], fill=ivory)
+def _norm_str(s: str) -> str:
+    nfkd = unicodedata.normalize("NFKD", (s or "").lower())
+    return "".join(ch for ch in nfkd if not unicodedata.combining(ch))
 
 
-def _draw_corner_ornaments(draw: ImageDraw.ImageDraw, W: int, H: int, inset: int = 48) -> None:
-    """Pequeños rombos y escuadras editoriales en las cuatro esquinas del marco interior."""
-    gold_soft = (206, 180, 108)
-    arm = 18
-    corners = [
-        (inset, inset, 1, 1),
-        (W - inset, inset, -1, 1),
-        (inset, H - inset, 1, -1),
-        (W - inset, H - inset, -1, -1),
-    ]
-    for cx, cy, dx, dy in corners:
-        draw.line([(cx, cy), (cx + dx * arm, cy)], fill=gold_soft, width=2)
-        draw.line([(cx, cy), (cx, cy + dy * arm)], fill=gold_soft, width=2)
-        r = 3
-        draw.polygon([(cx, cy - r), (cx + r, cy), (cx, cy + r), (cx - r, cy)], fill=(184, 144, 32))
+# ============================================================
+# LOGO L2 (SIN FONDO — GUITARRA + TETRAGRAMA GREGORIANO)
+# ============================================================
+def _draw_logo_l2(
+    overlay: Image.Image,
+    x: float,
+    y: float,
+    size: float,
+    color_rgb: Tuple[int, int, int] = (153, 114, 18),
+) -> None:
+    """Dibuja el logo L2 (sin fondo): puente, boca con roseta, 4 cuerdas-tetragrama en diagonal y 3 neumas."""
+    draw = ImageDraw.Draw(overlay, "RGBA")
+    s = size / 40.0
+    col_full = (*color_rgb, 255)
+    col_rosette = (*color_rgb, 102)
+    col_strings = (*color_rgb, 158)
+
+    def px(vx: float) -> float:
+        return x + vx * s
+
+    def py(vy: float) -> float:
+        return y + vy * s
+
+    # Puente vertical a la izquierda
+    draw.rounded_rectangle(
+        [px(3.0), py(11.6), px(5.5), py(28.4)],
+        radius=max(1.0, 1.1 * s),
+        fill=col_full,
+    )
+
+    # Boca armónica exterior + roseta interior
+    cx, cy = px(20.8), py(20.0)
+    r_out = 11.4 * s
+    r_in = 9.2 * s
+    draw.ellipse([cx - r_out, cy - r_out, cx + r_out, cy + r_out], outline=col_full, width=max(1, int(round(2.1 * s))))
+    draw.ellipse([cx - r_in, cy - r_in, cx + r_in, cy + r_in], outline=col_rosette, width=max(1, int(round(0.85 * s))))
+
+    # 4 cuerdas horizontales en diagonal suave (L2: 37, 36, 35, 34)
+    sw = max(1.0, 1.15 * s)
+    for sy, ex in ((14.3, 37.0), (18.1, 36.0), (21.9, 35.0), (25.7, 34.0)):
+        _draw_smooth_polyline(draw, [(px(5.4), py(sy)), (px(ex), py(sy))], col_strings, sw)
+
+    # 3 neumas gregorianos con curvatura de pluma ancha
+    for nx, ny in ((12.6, 22.4), (19.0, 18.4), (25.4, 14.4)):
+        top_curve = _cubic_bezier(
+            (px(nx), py(ny)),
+            (px(nx + 1.2), py(ny - 0.5)),
+            (px(nx + 2.4), py(ny - 0.5)),
+            (px(nx + 3.6), py(ny)),
+            steps=10,
+        )
+        bot_curve = _cubic_bezier(
+            (px(nx + 3.6), py(ny + 3.1)),
+            (px(nx + 2.4), py(ny + 2.6)),
+            (px(nx + 1.2), py(ny + 2.6)),
+            (px(nx), py(ny + 3.1)),
+            steps=10,
+        )
+        draw.polygon(top_curve + bot_curve, fill=col_full)
+
+    # Ligaduras verticales entre neumas
+    lw = max(1.0, 1.05 * s)
+    _draw_smooth_polyline(draw, [(px(15.9), py(22.8)), (px(15.9), py(19.9))], col_full, lw)
+    _draw_smooth_polyline(draw, [(px(25.7), py(17.1)), (px(25.7), py(19.9))], col_full, lw)
 
 
-def _draw_right_motif(draw: ImageDraw.ImageDraw, W: int, peaks: Optional[Tuple[float, ...]] = None) -> None:
-    """Dibuja a la derecha una silueta acústica dorada real de la obra (o pentagrama sutil si no tiene audio)."""
-    x0 = 900
-    x1 = W - 82
-    cy = 314
+# ============================================================
+# MARCAS DE AGUA TEMÁTICAS FLOTANTES (GRABADOS PNG + FALLBACK VECTORIAL)
+# ============================================================
+_WATERMARKS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static", "og_watermarks")
 
-    # 5 líneas de pentagrama muy tenues como lecho armónico
-    line_col = (242, 236, 222)
-    for i in range(-2, 3):
-        yy = cy + i * 16
-        draw.line([(x0, yy), (x1, yy)], fill=line_col, width=1)
 
-    if peaks and len(peaks) >= 16:
-        # Tomar ~34 barras representativas
-        step = max(1, len(peaks) // 34)
-        sampled = peaks[::step][:34]
-        n = len(sampled)
-        span_w = x1 - x0
-        bar_gap = span_w / n
-        bar_w = max(3, int(bar_gap * 0.54))
-        max_half_h = 68
-        bar_col = (218, 194, 132)
-        cap_col = (196, 162, 74)
-        for idx, val in enumerate(sampled):
-            bx = int(x0 + idx * bar_gap)
-            hh = max(5, int(val * max_half_h))
-            draw.rounded_rectangle([bx, cy - hh, bx + bar_w, cy + hh], radius=2, fill=bar_col)
-            if hh > 24:
-                draw.rounded_rectangle([bx, cy - int(hh * 0.45), bx + bar_w, cy + int(hh * 0.45)], radius=2, fill=cap_col)
+@functools.lru_cache(maxsize=64)
+def _load_watermark_png(kind: str) -> Optional[Image.Image]:
+    """Carga un grabado transparente dorado desde static/og_watermarks/<kind>.png si existe."""
+    path = os.path.join(_WATERMARKS_DIR, f"{kind}.png")
+    if not os.path.isfile(path):
+        return None
+    try:
+        return Image.open(path).convert("RGBA")
+    except Exception:
+        return None
+
+
+def _pick_watermark_kind(tags: Sequence[str], titulo: str = "") -> str:
+    t_norm = _norm_str(titulo or "")
+    joined = _norm_str(" ".join(list(tags or []) + [titulo or ""]))
+
+    # 1. Emparejamientos específicos por título / motivo poético de la obra
+    if "pastores de belen" in t_norm:
+        return "pastores_belen"
+    if "sembrador" in t_norm:
+        return "el_sembrador"
+    if "trigo" in t_norm or "cizana" in t_norm:
+        return "el_trigo"
+    if "tesoro" in t_norm:
+        return "el_tesoro"
+    if t_norm == "santo" or "sanctus" in joined:
+        return "santo_angeles"
+    if any(k in t_norm for k in ("cordero", "oveja", "buen pastor")):
+        return "cordero_nortino"
+    if any(k in t_norm for k in ("profundis", "miserere", "eripe")):
+        return "de_profundis"
+
+    # 2. Emparejamientos por tema litúrgico general
+    if any(k in joined for k in ("virgen", "maria", "rosa mistica", "carmen", "doncella", "salve", "magnificat")):
+        return "rosa_mistica"
+    if any(k in joined for k in ("espiritu santo", "pentecostes", "paraclito")):
+        return "pentecostes_paloma"
+    if any(k in joined for k in ("adoracion", "eucarist", "santisimo", "sagrario", "cristo en todas", "estate senor")):
+        return "al_santisimo"
+    if any(k in joined for k in ("navidad", "natividad", "belen", "adviento")):
+        return "bethlehem_star"
+    if any(k in joined for k in ("cuaresma", "semana santa", "penitencial", "pasion")):
+        return "de_profundis"
+    if any(k in joined for k in ("pascua", "resurreccion", "ascension", "aleluya")):
+        return "paschal_radiance"
+    return "gregorian_ribbon"
+
+
+def get_song_watermark_filename(obra) -> str:
+    """Devuelve la ruta relativa en static/ del grabado PNG transparente para la obra."""
+    tags = getattr(obra, "tags", None) or []
+    titulo = getattr(obra, "titulo", "") or ""
+    kind = _pick_watermark_kind(tags, titulo)
+    if os.path.isfile(os.path.join(_WATERMARKS_DIR, f"{kind}.png")):
+        return f"og_watermarks/{kind}.png"
+    return "og_watermarks/gregorian_ribbon.png"
+
+
+def _draw_thematic_watermark(overlay: Image.Image, kind: str, cx: float, cy: float, size: float) -> None:
+    """Dibuja una marca de agua litúrgica suave y flotante (grabado PNG transparente si existe, o fallback vectorial)."""
+    wm_img = _load_watermark_png(kind)
+    if wm_img is not None:
+        # Escalar conservando proporción dentro de una caja limpia de lado `size` (bien dentro de los bordes)
+        max_side = int(round(size * 1.18))
+        scale = min(max_side / max(1, wm_img.width), max_side / max(1, wm_img.height))
+        nw = max(1, int(round(wm_img.width * scale)))
+        nh = max(1, int(round(wm_img.height * scale)))
+        resized = wm_img.resize((nw, nh), Image.Resampling.LANCZOS)
+
+        # Ajustar opacidad uniforme (~36%) para que luzca delicada en grande y nítida en burbuja de WhatsApp
+        r_ch, g_ch, b_ch, a_ch = resized.split()
+        a_soft = a_ch.point(lambda v: int(v * 0.36))
+        tinted = Image.merge("RGBA", (r_ch, g_ch, b_ch, a_soft))
+
+        px = int(round(cx - nw / 2.0))
+        py = int(round(cy - nh / 2.0))
+        overlay.alpha_composite(tinted, dest=(px, py))
+        return
+
+    draw = ImageDraw.Draw(overlay, "RGBA")
+    # Coordenadas locales normalizadas [-1, 1] -> (cx, cy) con radio r = size / 2
+    r = size * 0.5
+    gold = (153, 114, 18)
+
+    def pt(ux: float, uy: float) -> Tuple[float, float]:
+        return (cx + ux * r, cy + uy * r)
+
+    def stroke(alpha: int) -> Tuple[int, int, int, int]:
+        return (*gold, alpha)
+
+    if kind == "marian_rose":
+        # Rosa Mística clásica vista desde arriba: 3 coronas concéntricas de 5 pétalos anchos y curvos
+        # terminados en punta suave (perfil ojival típico de pétalo de rosa), solapados capa sobre capa
+        # y 5 pequeños sépalos asomando entre los pétalos exteriores (sin círculo exterior).
+        w_main = max(1.9, r * 0.022)
+        w_inner = max(1.6, r * 0.019)
+        # Color pergamino suave para que cada capa de pétalos solape limpiamente a la anterior
+        parchment_mask = (245, 238, 222, 240)
+
+        def make_rose_petal(scale: float, angle_deg: float, width_factor: float = 1.0) -> List[Tuple[float, float]]:
+            a = math.radians(angle_deg)
+            ca, sa = math.cos(a), math.sin(a)
+            wf = width_factor * scale
+
+            def rot(x: float, y: float) -> Tuple[float, float]:
+                return pt(x * ca - y * sa, x * sa + y * ca)
+
+            # Pétalo típico de rosa: base ancha, mejillas bien curvas y punta suave ojival (ogee)
+            left = _cubic_bezier(
+                rot(-0.22 * wf, -0.10 * scale),
+                rot(-0.62 * wf, -0.36 * scale),
+                rot(-0.46 * wf, -0.82 * scale),
+                rot(0.0, -0.96 * scale),
+                20,
+            )
+            right = _cubic_bezier(
+                rot(0.0, -0.96 * scale),
+                rot(0.46 * wf, -0.82 * scale),
+                rot(0.62 * wf, -0.36 * scale),
+                rot(0.22 * wf, -0.10 * scale),
+                20,
+            )
+            return left + right[1:]
+
+        # 5 pequeños sépalos finos asomando entre los pétalos exteriores
+        for i in range(5):
+            deg = i * 72 + 36
+            a = math.radians(deg)
+            ca, sa = math.cos(a), math.sin(a)
+
+            def rot_s(x: float, y: float) -> Tuple[float, float]:
+                return pt(x * ca - y * sa, x * sa + y * ca)
+
+            sep_l = _cubic_bezier(rot_s(-0.12, -0.60), rot_s(-0.14, -0.82), rot_s(-0.05, -0.96), rot_s(0.0, -1.04), 12)
+            sep_r = _cubic_bezier(rot_s(0.0, -1.04), rot_s(0.05, -0.96), rot_s(0.14, -0.82), rot_s(0.12, -0.60), 12)
+            sep_pts = sep_l + sep_r[1:]
+            draw.polygon(sep_pts, fill=stroke(14))
+            _draw_smooth_polyline(draw, sep_pts, stroke(30), w_inner * 0.85)
+
+        # Corona exterior: 5 pétalos amplios y curvos con punta suave
+        for i in range(5):
+            pts = make_rose_petal(scale=0.92, angle_deg=i * 72, width_factor=1.08)
+            draw.polygon(pts, fill=parchment_mask)
+            draw.polygon(pts, fill=stroke(14))
+            _draw_smooth_polyline(draw, pts, stroke(40), w_main)
+
+        # Corona media (rotada 36°): 5 pétalos solapándose delante de los exteriores
+        for i in range(5):
+            pts = make_rose_petal(scale=0.66, angle_deg=i * 72 + 36, width_factor=1.06)
+            draw.polygon(pts, fill=parchment_mask)
+            draw.polygon(pts, fill=stroke(18))
+            _draw_smooth_polyline(draw, pts, stroke(44), w_main)
+
+        # Corona interior (rotada 12°): 5 pétalos más recogidos abrazando el corazón
+        for i in range(5):
+            pts = make_rose_petal(scale=0.40, angle_deg=i * 72 + 12, width_factor=1.02)
+            draw.polygon(pts, fill=parchment_mask)
+            draw.polygon(pts, fill=stroke(22))
+            _draw_smooth_polyline(draw, pts, stroke(48), w_inner)
+
+        # Corazón central de la rosa (pequeño botón en espiral suave)
+        cr = 0.14 * r
+        draw.ellipse([cx - cr, cy - cr, cx + cr, cy + cr], fill=parchment_mask)
+        draw.ellipse([cx - cr, cy - cr, cx + cr, cy + cr], fill=stroke(24), outline=stroke(48), width=int(round(w_inner)))
+        bud_pts: List[Tuple[float, float]] = []
+        for i in range(32):
+            t = i / 31.0
+            theta = t * 2.2 * math.pi
+            rad = 0.02 + 0.10 * t
+            bud_pts.append(pt(rad * math.cos(theta), rad * math.sin(theta)))
+        _draw_smooth_polyline(draw, bud_pts, stroke(52), w_inner * 0.9)
+
+    elif kind == "pentecost_flame":
+        # Llama fluida de Pentecostés con 5 rayos suaves de luz (sin círculo exterior)
+        w_main = max(2.0, r * 0.028)
+        for deg in (-48, -24, 0, 24, 48):
+            a = math.radians(deg - 90)
+            p1 = pt(0.68 * math.cos(a), 0.14 + 0.68 * math.sin(a))
+            p2 = pt(0.98 * math.cos(a), 0.14 + 0.98 * math.sin(a))
+            _draw_smooth_polyline(draw, [p1, p2], stroke(28), w_main * 0.85)
+
+        outer_r = _cubic_bezier(pt(0.0, -0.82), pt(0.42, -0.34), pt(0.60, 0.12), pt(0.46, 0.56), 20)
+        outer_b = _cubic_bezier(pt(0.46, 0.56), pt(0.34, 0.86), pt(-0.34, 0.86), pt(-0.46, 0.56), 16)
+        outer_l = _cubic_bezier(pt(-0.46, 0.56), pt(-0.60, 0.12), pt(-0.42, -0.34), pt(0.0, -0.82), 20)
+        flame_pts = outer_r + outer_b[1:] + outer_l[1:]
+        draw.polygon(flame_pts, fill=stroke(14))
+        _draw_smooth_polyline(draw, flame_pts, stroke(42), w_main)
+
+        in_r = _cubic_bezier(pt(0.0, -0.30), pt(0.24, 0.02), pt(0.30, 0.34), pt(0.20, 0.58), 16)
+        in_b = _cubic_bezier(pt(0.20, 0.58), pt(0.10, 0.74), pt(-0.10, 0.74), pt(-0.20, 0.58), 12)
+        in_l = _cubic_bezier(pt(-0.20, 0.58), pt(-0.30, 0.34), pt(-0.24, 0.02), pt(0.0, -0.30), 16)
+        inner_pts = in_r + in_b[1:] + in_l[1:]
+        draw.polygon(inner_pts, fill=stroke(20))
+        _draw_smooth_polyline(draw, inner_pts, stroke(36), w_main * 0.8)
+
+    elif kind == "eucharist_chalice":
+        # Cáliz estilizado y Hostia radiante flotando (sin círculo delimitador)
+        w_main = max(2.0, r * 0.026)
+        # Rayos suaves desde la Hostia
+        for deg in range(0, 360, 30):
+            a = math.radians(deg)
+            p1 = pt(0.30 * math.cos(a), -0.44 + 0.30 * math.sin(a))
+            p2 = pt(0.48 * math.cos(a), -0.44 + 0.48 * math.sin(a))
+            _draw_smooth_polyline(draw, [p1, p2], stroke(24), w_main * 0.7)
+        # Hostia
+        hr = 0.22 * r
+        hx, hy = pt(0.0, -0.44)
+        draw.ellipse([hx - hr, hy - hr, hx + hr, hy + hr], fill=stroke(16), outline=stroke(42), width=int(round(w_main)))
+        # Copa del Cáliz
+        cup_l = _cubic_bezier(pt(-0.46, -0.06), pt(-0.44, 0.26), pt(-0.22, 0.42), pt(0.0, 0.44), 16)
+        cup_r = _cubic_bezier(pt(0.0, 0.44), pt(0.22, 0.42), pt(0.44, 0.26), pt(0.46, -0.06), 16)
+        cup_pts = [pt(-0.46, -0.06)] + cup_l[1:] + cup_r[1:] + [pt(-0.46, -0.06)]
+        draw.polygon(cup_pts, fill=stroke(14))
+        _draw_smooth_polyline(draw, cup_pts, stroke(42), w_main)
+        # Tallo, nudo y pie
+        _draw_smooth_polyline(draw, [pt(0.0, 0.44), pt(0.0, 0.86)], stroke(42), w_main * 1.2)
+        knop = [pt(0.0, 0.56), pt(0.10, 0.65), pt(0.0, 0.74), pt(-0.10, 0.65)]
+        draw.polygon(knop, fill=stroke(36))
+        foot = _cubic_bezier(pt(-0.36, 0.90), pt(-0.18, 0.80), pt(0.18, 0.80), pt(0.36, 0.90), 14)
+        _draw_smooth_polyline(draw, foot, stroke(42), w_main * 1.1)
+
+    elif kind == "bethlehem_star":
+        # Estrella de Belén de 8 puntas afiladas flotando suavemente
+        w_main = max(1.8, r * 0.022)
+        pts_star: List[Tuple[float, float]] = []
+        for i in range(16):
+            a = math.radians(i * 22.5 - 90)
+            if i % 4 == 0:
+                rad = 0.94 if i == 8 else 0.78  # cola inferior ligeramente más larga
+            elif i % 2 == 0:
+                rad = 0.48
+            else:
+                rad = 0.14
+            pts_star.append(pt(rad * math.cos(a), rad * math.sin(a)))
+        draw.polygon(pts_star, fill=stroke(16))
+        _draw_smooth_polyline(draw, pts_star, stroke(42), w_main, closed=True)
+
+    elif kind == "lenten_cross":
+        # Cruz litúrgica estilizada de brazos suavemente acampanados (sin círculo exterior)
+        w_main = max(2.2, r * 0.028)
+        cross_poly = [
+            pt(-0.08, -0.88), pt(0.08, -0.88),
+            pt(0.06, -0.26), pt(0.58, -0.28),
+            pt(0.58, -0.12), pt(0.06, -0.14),
+            pt(0.09, 0.90), pt(-0.09, 0.90),
+            pt(-0.06, -0.14), pt(-0.58, -0.12),
+            pt(-0.58, -0.28), pt(-0.06, -0.26),
+        ]
+        draw.polygon(cross_poly, fill=stroke(14))
+        _draw_smooth_polyline(draw, cross_poly, stroke(42), w_main, closed=True)
+
+    elif kind == "paschal_radiance":
+        # Cruz pascual con rayos suaves de resurrección (sin círculo exterior)
+        w_main = max(2.0, r * 0.026)
+        for deg in (25, 45, 65, 115, 135, 155, 205, 225, 245, 295, 315, 335):
+            a = math.radians(deg)
+            p1 = pt(0.24 * math.cos(a), -0.14 + 0.24 * math.sin(a))
+            p2 = pt(0.68 * math.cos(a), -0.14 + 0.68 * math.sin(a))
+            _draw_smooth_polyline(draw, [p1, p2], stroke(24), w_main * 0.7)
+        _draw_smooth_polyline(draw, [pt(0.0, -0.86), pt(0.0, 0.88)], stroke(44), w_main * 1.5)
+        _draw_smooth_polyline(draw, [pt(-0.52, -0.18), pt(0.52, -0.18)], stroke(44), w_main * 1.5)
+
     else:
-        note_col = (225, 211, 176)
-        notes = [(x0 + 38, cy + 16), (x0 + 96, cy), (x0 + 154, cy - 12)]
-        for nx, ny in notes:
-            draw.ellipse([nx - 8, ny - 6, nx + 8, ny + 6], fill=note_col)
-            draw.line([(nx + 7, ny), (nx + 7, ny - 34)], fill=note_col, width=2)
+        # Tetragrama gregoriano ondulante con 3 neumas flotando suavemente
+        w_line = max(1.6, r * 0.02)
+        for idx, y_off in enumerate((-0.36, -0.12, 0.12, 0.36)):
+            curve = _cubic_bezier(
+                pt(-0.92, y_off + 0.08),
+                pt(-0.32, y_off - 0.18),
+                pt(0.32, y_off + 0.18),
+                pt(0.92, y_off - 0.08),
+                24,
+            )
+            _draw_smooth_polyline(draw, curve, stroke(30), w_line)
+        for ux, uy in ((-0.46, 0.10), (-0.04, -0.06), (0.38, -0.26)):
+            x0, y0 = pt(ux, uy)
+            nw, nh = 0.16 * r, 0.13 * r
+            draw.rounded_rectangle([x0 - nw / 2, y0 - nh / 2, x0 + nw / 2, y0 + nh / 2], radius=2, fill=stroke(44))
 
 
-def _draw_background_card(W: int = 1200, H: int = 630, peaks: Optional[Tuple[float, ...]] = None) -> Tuple[Image.Image, ImageDraw.ImageDraw]:
-    img = Image.new("RGB", (W, H), (243, 236, 220))
-    draw = ImageDraw.Draw(img)
+# ============================================================
+# ÍCONOS VECTORIALES LIMPIOS PARA METADATA (AUDIO / DESCARGA / PLAYLIST)
+# ============================================================
+def _draw_chip_icon(draw: ImageDraw.ImageDraw, kind: str, x: float, y: float, size: float, color: Tuple[int, int, int]) -> None:
+    s = size / 20.0
+    lw = max(1.5, 1.85 * s)
 
-    # Tarjeta interior marfil + doble filete dorado
-    draw.rounded_rectangle([22, 22, W - 22, H - 22], radius=18, fill=(253, 251, 247), outline=(218, 204, 170), width=2)
-    draw.rounded_rectangle([36, 36, W - 36, H - 36], radius=12, outline=(184, 144, 32), width=2)
-    _draw_corner_ornaments(draw, W, H, inset=48)
-    _draw_right_motif(draw, W, peaks=peaks)
+    if kind == "audio":
+        # Parlante + ondas de audio
+        draw.polygon([
+            (x + 2.5 * s, y + 7.2 * s),
+            (x + 7.0 * s, y + 7.2 * s),
+            (x + 11.5 * s, y + 3.4 * s),
+            (x + 11.5 * s, y + 16.6 * s),
+            (x + 7.0 * s, y + 12.8 * s),
+            (x + 2.5 * s, y + 12.8 * s),
+        ], fill=color)
+        arc1 = _cubic_bezier(
+            (x + 14.2 * s, y + 6.5 * s),
+            (x + 16.2 * s, y + 8.3 * s),
+            (x + 16.2 * s, y + 11.7 * s),
+            (x + 14.2 * s, y + 13.5 * s),
+            12,
+        )
+        arc2 = _cubic_bezier(
+            (x + 16.6 * s, y + 4.0 * s),
+            (x + 19.6 * s, y + 7.2 * s),
+            (x + 19.6 * s, y + 12.8 * s),
+            (x + 16.6 * s, y + 16.0 * s),
+            14,
+        )
+        _draw_smooth_polyline(draw, arc1, color, lw)
+        _draw_smooth_polyline(draw, arc2, color, lw)
 
-    return img, draw
+    elif kind == "download":
+        # Flecha de descarga sobre bandeja
+        _draw_smooth_polyline(draw, [(x + 10 * s, y + 2.8 * s), (x + 10 * s, y + 13.0 * s)], color, lw)
+        _draw_smooth_polyline(
+            draw,
+            [(x + 5.8 * s, y + 9.2 * s), (x + 10 * s, y + 13.4 * s), (x + 14.2 * s, y + 9.2 * s)],
+            color,
+            lw,
+        )
+        _draw_smooth_polyline(draw, [(x + 3.6 * s, y + 16.6 * s), (x + 16.4 * s, y + 16.6 * s)], color, lw)
+
+    elif kind == "score":
+        # Hoja de partitura / documento musical
+        draw.rounded_rectangle(
+            [x + 3.5 * s, y + 2.4 * s, x + 16.5 * s, y + 17.6 * s],
+            radius=max(1.5, 2.0 * s),
+            outline=color,
+            width=max(1, int(round(lw))),
+        )
+        for ly, rx in ((6.8, 13.5), (10.2, 13.5), (13.6, 11.2)):
+            _draw_smooth_polyline(draw, [(x + 6.5 * s, y + ly * s), (x + rx * s, y + ly * s)], color, lw * 0.85)
+
+    elif kind == "video":
+        # Triángulo de reproducción dentro de marco
+        draw.rounded_rectangle(
+            [x + 2.4 * s, y + 4.0 * s, x + 17.6 * s, y + 16.0 * s],
+            radius=max(1.5, 2.4 * s),
+            outline=color,
+            width=max(1, int(round(lw))),
+        )
+        draw.polygon([
+            (x + 8.3 * s, y + 7.2 * s),
+            (x + 13.6 * s, y + 10.0 * s),
+            (x + 8.3 * s, y + 12.8 * s),
+        ], fill=color)
+
+    elif kind == "playlist":
+        # Lista de reproducción (3 líneas + nota)
+        for ly, rx in ((4.8, 14.2), (9.6, 14.2), (14.4, 9.6)):
+            _draw_smooth_polyline(draw, [(x + 2.2 * s, y + ly * s), (x + rx * s, y + ly * s)], color, lw * 0.9)
+        cx, cy = x + 14.8 * s, y + 14.8 * s
+        nr = 2.3 * s
+        draw.ellipse([cx - nr, cy - nr * 0.85, cx + nr, cy + nr * 0.85], fill=color)
+        _draw_smooth_polyline(draw, [(x + 16.8 * s, y + 14.5 * s), (x + 16.8 * s, y + 8.2 * s)], color, lw * 0.9)
 
 
+def _draw_pill_chip(
+    draw: ImageDraw.ImageDraw,
+    x: float,
+    y: float,
+    icon_kind: str,
+    label: str,
+    font: ImageFont.ImageFont,
+    scale: float,
+    fill_bg: Tuple[int, int, int],
+    outline_col: Tuple[int, int, int],
+    icon_col: Tuple[int, int, int],
+    text_col: Tuple[int, int, int],
+) -> float:
+    """Dibuja una píldora limpia con ícono vectorial y retorna su ancho total."""
+    h = 44 * scale
+    pad_l = 16 * scale
+    pad_r = 20 * scale
+    icon_sz = 20 * scale
+    gap = 10 * scale
+    tb = draw.textbbox((0, 0), label, font=font)
+    tw = tb[2] - tb[0]
+    th = tb[3] - tb[1]
+    w = pad_l + icon_sz + gap + tw + pad_r
+
+    draw.rounded_rectangle(
+        [x, y, x + w, y + h],
+        radius=h / 2.0,
+        fill=fill_bg,
+        outline=outline_col,
+        width=max(1, int(round(1.5 * scale))),
+    )
+    _draw_chip_icon(draw, icon_kind, x + pad_l, y + (h - icon_sz) / 2.0, icon_sz, icon_col)
+    tx = x + pad_l + icon_sz + gap
+    ty = y + (h - th) / 2.0 - tb[1]
+    draw.text((tx, ty), label, font=font, fill=text_col)
+    return w
+
+
+def _measure_pill_width(draw: ImageDraw.ImageDraw, label: str, font: ImageFont.ImageFont, scale: float) -> float:
+    tb = draw.textbbox((0, 0), label, font=font)
+    return (16 + 20 + 10 + 20) * scale + (tb[2] - tb[0])
+
+
+# ============================================================
+# FONDO DE PERGAMINO CON GRADIENTE SUAVE
+# ============================================================
+def _make_parchment_canvas(W: int, H: int) -> Image.Image:
+    # Gradiente diagonal suave #fdfbf5 -> #efe5cf en baja resolución y reescalado bicúbico
+    gw, gh = 120, 63
+    grad = Image.new("RGB", (gw, gh))
+    px = grad.load()
+    c0 = (253, 251, 245)
+    c1 = (239, 229, 207)
+    for y in range(gh):
+        fy = y / (gh - 1)
+        for x in range(gw):
+            fx = x / (gw - 1)
+            t = 0.55 * fx + 0.45 * fy
+            r = int(c0[0] + (c1[0] - c0[0]) * t)
+            g = int(c0[1] + (c1[1] - c0[1]) * t)
+            b = int(c0[2] + (c1[2] - c0[2]) * t)
+            px[x, y] = (r, g, b)
+    return grad.resize((W, H), Image.Resampling.BICUBIC)
+
+
+def _format_playlist_label(tags: Sequence[str]) -> str:
+    """Resume los tags litúrgicos priorizando los temas más específicos (ej. Virgen María, Pentecostés, Cuaresma)."""
+    broad = {"liturgia de las horas", "tiempo ordinario", "evangelios", "salmos"}
+    specific: List[str] = []
+    general: List[str] = []
+    seen = set()
+    for raw in (tags or []):
+        parts = [p.strip() for p in str(raw).split(":") if p.strip()]
+        if not parts:
+            continue
+        label = parts[-1]
+        key = _norm_str(label)
+        if key in seen:
+            continue
+        seen.add(key)
+        if key in broad:
+            general.append(label)
+        else:
+            specific.append(label)
+    ordered = specific + general
+    if not ordered:
+        return ""
+    if len(ordered) >= 2 and len(f"{ordered[0]} · {ordered[1]}") <= 32:
+        return f"{ordered[0]} · {ordered[1]}"
+    return ordered[0]
+
+
+# ============================================================
+# RENDER PRINCIPAL (SUPERSAMPLED 2X -> 1200x630 PNG)
+# ============================================================
 @functools.lru_cache(maxsize=96)
 def render_song_og_png(
     titulo: str,
-    kicker: str,
-    autor_linea: str,
-    descripcion: str,
-    badges_tuple: Tuple[str, ...],
-    cta_right: str = "Escuchar obra  →",
+    kicker: str = "",
+    autor_linea: str = "",
+    descripcion: str = "",
+    badges_tuple: Tuple[str, ...] = (),
+    cta_right: str = "",
     peaks_tuple: Optional[Tuple[float, ...]] = None,
+    *,
+    credits_tuple: Tuple[Tuple[str, str], ...] = (),
+    resources_tuple: Tuple[Tuple[str, str], ...] = (),
+    playlist_label: str = "",
+    watermark_kind: str = "gregorian_ribbon",
 ) -> bytes:
-    """Renderiza en memoria la tarjeta PNG 1200x630 con centrado óptico vertical y motivo acústico lateral."""
-    W, H = 1200, 630
-    img, draw = _draw_background_card(W, H, peaks=peaks_tuple)
+    """
+    Renderiza en memoria la tarjeta PNG 1200x630 (supersampled 2x) con estética H1:
+    - Cabecera limpia: logo L2 + 'MIS CANCIONES' (sin nombre duplicado).
+    - Bloque central izquierdo: Título grande, filete dorado, descripción y créditos apilados.
+    - Derecha: marca de agua litúrgica flotante (sin círculo exterior, bien dentro del marco).
+    - Franja inferior: recursos con íconos a la izquierda, lista litúrgica a la derecha.
+    """
+    S = 2  # Supersampling 2x para antialiasing perfecto
+    W, H = 1200 * S, 630 * S
+    base = _make_parchment_canvas(W, H).convert("RGBA")
+    overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(overlay, "RGBA")
 
-    pad_x = 82
-    text_col_w = 785  # Columna izquierda amplia y despejada de la silueta acústica derecha
-    divider_col = (234, 225, 205)
+    # 1. Filete fino único de marco editorial (sin apariencia de diploma)
+    draw.rounded_rectangle(
+        [26 * S, 26 * S, (1200 - 26) * S, (630 - 26) * S],
+        radius=18 * S,
+        outline=(200, 174, 112, 130),
+        width=2 * S,
+    )
 
-    # ====== 1. FRANJA SUPERIOR (CABECERA EDITORIAL, y = 68..134) ======
-    _draw_musical_emblem(draw, pad_x, 68, size=48)
-    font_brand_top = _load_font("sans_bold", 19)
-    font_kicker = _load_font("sans_bold", 17)
-    draw.text((pad_x + 64, 70), "MIS CANCIONES", font=font_brand_top, fill=(142, 108, 19))
-    draw.text((pad_x + 64, 95), kicker.upper(), font=font_kicker, fill=(124, 115, 100))
+    # 2. Marca de agua temática flotante a la derecha (contenida con holgura dentro de los bordes)
+    # Centro en x=955, y=268, diámetro ~270 -> ocupa x=[820..1090], y=[133..403] (lejos de bordes 26..1174 y divider 482)
+    _draw_thematic_watermark(overlay, watermark_kind, cx=955 * S, cy=268 * S, size=272 * S)
 
-    font_sig = _load_font("serif_italic", 22)
-    sig_txt = "Felipe Rodríguez"
-    sb = draw.textbbox((0, 0), sig_txt, font=font_sig)
-    draw.text((W - pad_x - (sb[2] - sb[0]), 80), sig_txt, font=font_sig, fill=(118, 106, 86))
+    pad_x = 74 * S
+    right_x = (1200 - 74) * S
 
-    header_div_y = 136
-    draw.line([(pad_x, header_div_y), (W - pad_x, header_div_y)], fill=divider_col, width=2)
+    # 3. Cabecera minimal: Logo L2 + 'MIS CANCIONES' (sin repetir Felipe Rodríguez arriba)
+    _draw_logo_l2(overlay, x=pad_x, y=58 * S, size=62 * S, color_rgb=(153, 114, 18))
+    font_brand = _load_font("sans_bold", 21 * S)
+    draw.text((pad_x + 76 * S, 77 * S), "M I S   C A N C I O N E S", font=font_brand, fill=(140, 103, 16, 255))
 
-    # ====== 2. FRANJA CENTRAL (HERO CENTRADO VERTICALMENTE, y = 144..486) ======
-    title_size = 62 if len(titulo) <= 24 else (52 if len(titulo) <= 42 else 44)
-    font_title = _load_font("serif_bold", title_size)
+    # 4. Bloque central izquierdo (columna despejada de la marca de agua: max_w = 700 px)
+    text_col_w = 700 * S
+    title_sz = 76 if len(titulo) <= 18 else (64 if len(titulo) <= 28 else (54 if len(titulo) <= 42 else 46))
+    font_title = _load_font("serif_bold", title_sz * S)
     title_lines = _wrap_text(draw, titulo, font_title, text_col_w, max_lines=2)
-    title_line_h = int(title_size * 1.18)
+    # Evitar partir títulos con paréntesis en medio (ej. "De Profundis (Salmo 129)" -> "De Profundis" / "(Salmo 129)")
+    if len(title_lines) == 2 and "(" in titulo and not title_lines[1].startswith("("):
+        pre, paren = titulo.split("(", 1)
+        pre, post = pre.strip(), "(" + paren.strip()
+        if pre and draw.textbbox((0, 0), pre, font=font_title)[2] <= text_col_w and draw.textbbox((0, 0), post, font=font_title)[2] <= text_col_w:
+            title_lines = [pre, post]
+    title_line_h = int(title_sz * 1.15 * S)
 
-    font_author = _load_font("sans_bold", 22)
-    author_lines = _wrap_text(draw, autor_linea, font_author, text_col_w, max_lines=2) if autor_linea else []
-    author_line_h = 31
-
-    font_desc = _load_font("serif_italic", 22)
+    font_desc = _load_font("serif_italic", 23 * S)
     desc_lines = _wrap_text(draw, descripcion, font_desc, text_col_w, max_lines=2) if descripcion else []
-    desc_line_h = 30
+    desc_line_h = 31 * S
 
-    # Calcular altura total del bloque central para centrarlo ópticamente entre las dos líneas divisoras
-    total_h = len(title_lines) * title_line_h + 18 + 4  # título + margen + filete dorado
-    if author_lines:
-        total_h += 20 + len(author_lines) * author_line_h
+    # Créditos apilados (uno debajo del otro)
+    credit_rows: List[Tuple[str, str]] = list(credits_tuple)
+    if not credit_rows and autor_linea:
+        # Compatibilidad si algún caller pasa solo autor_linea
+        for seg in autor_linea.split("·"):
+            seg = seg.strip()
+            if not seg:
+                continue
+            if ":" in seg:
+                k, v = seg.split(":", 1)
+                credit_rows.append((k.strip(), v.strip()))
+            else:
+                credit_rows.append(("", seg))
+    credit_rows = credit_rows[:3]
+
+    font_cred_k = _load_font("sans_bold", 21 * S)
+    font_cred_v = _load_font("sans", 21 * S)
+    cred_line_h = 30 * S
+
+    # Altura total del bloque central para centrado óptico entre cabecera (y=136) y divisoria inferior (y=482)
+    total_h = len(title_lines) * title_line_h + 16 * S + 5 * S
     if desc_lines:
-        total_h += 12 + len(desc_lines) * desc_line_h
+        total_h += 18 * S + len(desc_lines) * desc_line_h
+    if credit_rows:
+        total_h += 18 * S + len(credit_rows) * cred_line_h
 
-    footer_div_y = 492
-    avail_top = header_div_y + 12
-    avail_bot = footer_div_y - 12
-    y_cursor = max(avail_top, avail_top + ((avail_bot - avail_top) - total_h) // 2 - 4)
+    avail_top = 138 * S
+    avail_bot = 476 * S
+    y_cur = max(avail_top, avail_top + ((avail_bot - avail_top) - total_h) // 2)
 
     for ln in title_lines:
-        draw.text((pad_x, y_cursor), ln, font=font_title, fill=(38, 35, 32))
-        y_cursor += title_line_h
+        draw.text((pad_x, y_cur), ln, font=font_title, fill=(30, 28, 25, 255))
+        y_cur += title_line_h
 
-    y_cursor += 14
-    draw.rounded_rectangle([pad_x, y_cursor, pad_x + 96, y_cursor + 4], radius=2, fill=(184, 144, 32))
-    y_cursor += 24
-
-    for ln in author_lines:
-        draw.text((pad_x, y_cursor), ln, font=font_author, fill=(92, 75, 36))
-        y_cursor += author_line_h
+    y_cur += 14 * S
+    draw.rounded_rectangle([pad_x, y_cur, pad_x + 104 * S, y_cur + 5 * S], radius=2.5 * S, fill=(179, 134, 32, 255))
+    y_cur += 22 * S
 
     if desc_lines:
-        y_cursor += 8
         for ln in desc_lines:
-            draw.text((pad_x, y_cursor), ln, font=font_desc, fill=(104, 97, 88))
-            y_cursor += desc_line_h
+            draw.text((pad_x, y_cur), ln, font=font_desc, fill=(92, 84, 74, 255))
+            y_cur += desc_line_h
+        y_cur += 16 * S
 
-    # ====== 3. FRANJA INFERIOR (INSIGNIAS + LLAMADO A LA ACCIÓN EQUILIBRADO, y = 492..566) ======
-    draw.line([(pad_x, footer_div_y), (W - pad_x, footer_div_y)], fill=divider_col, width=2)
+    for k, v in credit_rows:
+        if k:
+            k_txt = f"{k}: "
+            draw.text((pad_x, y_cur), k_txt, font=font_cred_k, fill=(124, 91, 20, 255))
+            kb = draw.textbbox((0, 0), k_txt, font=font_cred_k)
+            val_max_w = max(120 * S, text_col_w - (kb[2] - kb[0]))
+            val_wrapped = _wrap_text(draw, v, font_cred_v, val_max_w, max_lines=1)
+            draw.text((pad_x + (kb[2] - kb[0]), y_cur), val_wrapped[0] if val_wrapped else v, font=font_cred_v, fill=(68, 62, 55, 255))
+        else:
+            val_wrapped = _wrap_text(draw, v, font_cred_v, text_col_w, max_lines=1)
+            draw.text((pad_x, y_cur), val_wrapped[0] if val_wrapped else v, font=font_cred_v, fill=(68, 62, 55, 255))
+        y_cur += cred_line_h
 
-    font_cta = _load_font("sans_bold", 20)
-    cb = draw.textbbox((0, 0), cta_right, font=font_cta)
-    cta_w = (cb[2] - cb[0]) + 36
-    cta_x0 = W - pad_x - cta_w
-    badge_y = 514
-    bh = 40
+    # 5. Franja inferior: recursos con íconos a la izquierda | lista litúrgica a la derecha
+    # Centrados exactamente entre la línea divisoria (y=486) y el borde inferior (y=604),
+    # y levemente metidos hacia adentro (22 px) para que la línea los sobrepase con elegancia.
+    div_y = 486 * S
+    draw.line([(pad_x, div_y), (right_x, div_y)], fill=(218, 201, 162, 220), width=int(round(1.5 * S)))
 
-    # Píldora dorada sólida a la derecha para anclar visualmente la esquina inferior derecha
-    draw.rounded_rectangle([cta_x0, badge_y, W - pad_x, badge_y + bh], radius=20, fill=(184, 144, 32))
-    draw.text((cta_x0 + 18, badge_y + 8), cta_right, font=font_cta, fill=(253, 251, 247))
+    chip_inset = 22 * S
+    chip_left_x = pad_x + chip_inset
+    chip_right_x = right_x - chip_inset
+    chip_y = 523 * S  # (486 + 604) / 2 = 545 -> 545 - 22 = 523
+    font_chip = _load_font("sans_bold", 18 * S)
 
-    # Insignias de recursos disponibles a la izquierda sin chocar con la píldora derecha
-    bx = pad_x
-    font_badge = _load_font("sans_bold", 18)
-    max_badges_x = cta_x0 - 18
-    for badge in badges_tuple[:5]:
-        bb = draw.textbbox((0, 0), badge, font=font_badge)
-        bw = (bb[2] - bb[0]) + 28
-        if bx + bw > max_badges_x:
-            break
-        draw.rounded_rectangle(
-            [bx, badge_y, bx + bw, badge_y + bh],
-            radius=20,
-            fill=(246, 239, 223),
-            outline=(208, 187, 128),
-            width=2,
+    # Derecha: píldora de lista litúrgica (con ícono de playlist)
+    right_limit = chip_right_x
+    if playlist_label:
+        pl_w = _measure_pill_width(draw, playlist_label, font_chip, S)
+        # Limitar si es muy largo
+        pl_text = playlist_label
+        if pl_w > 460 * S:
+            pl_text = _wrap_text(draw, playlist_label, font_chip, int(390 * S), max_lines=1)[0]
+            pl_w = _measure_pill_width(draw, pl_text, font_chip, S)
+        pl_x = chip_right_x - pl_w
+        _draw_pill_chip(
+            draw,
+            pl_x,
+            chip_y,
+            "playlist",
+            pl_text,
+            font_chip,
+            S,
+            fill_bg=(242, 232, 208),
+            outline_col=(208, 184, 128),
+            icon_col=(140, 103, 16),
+            text_col=(104, 75, 16),
         )
-        draw.text((bx + 14, badge_y + 9), badge, font=font_badge, fill=(116, 88, 16))
-        bx += bw + 10
+        right_limit = pl_x - 20 * S
+
+    # Izquierda: recursos disponibles (audio / partitura / descarga / video)
+    res_list: List[Tuple[str, str]] = list(resources_tuple)
+    if not res_list and badges_tuple:
+        for b in badges_tuple:
+            bn = _norm_str(b)
+            ik = "audio" if "audio" in bn else ("score" if "partitura" in bn else ("video" if "video" in bn else "download"))
+            res_list.append((ik, b))
+
+    bx = chip_left_x
+    for ik, lbl in res_list[:3]:
+        cw = _measure_pill_width(draw, lbl, font_chip, S)
+        if bx + cw > right_limit:
+            break
+        w_drawn = _draw_pill_chip(
+            draw,
+            bx,
+            chip_y,
+            ik,
+            lbl,
+            font_chip,
+            S,
+            fill_bg=(248, 243, 230),
+            outline_col=(209, 188, 134),
+            icon_col=(153, 114, 18),
+            text_col=(94, 68, 13),
+        )
+        bx += w_drawn + 14 * S
+
+    # Componer y reducir con LANCZOS a 1200x630
+    composed = Image.alpha_composite(base, overlay).convert("RGB")
+    final_img = composed.resize((1200, 630), Image.Resampling.LANCZOS)
 
     buf = io.BytesIO()
-    img.save(buf, format="PNG", optimize=True)
+    final_img.save(buf, format="PNG", optimize=True)
     return buf.getvalue()
 
 
@@ -278,53 +857,55 @@ def render_song_og_png(
 def render_catalog_og_png(total_obras: int = 37) -> bytes:
     """Tarjeta OpenGraph general para la portada o el calendario."""
     return render_song_og_png(
-        titulo="Mis Canciones — Felipe Rodríguez",
-        kicker=f"Catálogo Musical Litúrgico · {total_obras} Obras",
-        autor_linea="Composiciones originales y arreglos corales e instrumentales",
-        descripcion="Grabaciones de audio, partituras interactivas en 12 tonalidades, acordes para guitarra y calendario litúrgico chileno.",
-        badges_tuple=("Audio MP3", "Partituras 12 Tonos", "Guitarra y Cejillo", "Calendario Chileno"),
-        cta_right="Explorar catálogo  →",
+        titulo="Mis Canciones",
+        descripcion="Composiciones y arreglos litúrgicos con grabaciones, partituras interactivas y letras sincronizadas.",
+        credits_tuple=(
+            ("Autor", "Felipe Rodríguez"),
+            ("Repertorio", f"{total_obras} obras para Misa y Liturgia de las Horas"),
+        ),
+        resources_tuple=(
+            ("audio", "Audio MP3"),
+            ("score", "Partituras 12 Tonos"),
+            ("download", "Acordes PDF"),
+        ),
+        playlist_label="Catálogo Litúrgico",
+        watermark_kind="gregorian_ribbon",
     )
 
 
 def build_song_og_png(obra) -> bytes:
     """Construye los argumentos limpios a partir de una instancia `Cancion` y retorna los bytes PNG."""
-    cats = list(obra.categorias or [])
-    cat_str = " · ".join(cats) if cats else "Obra Litúrgica"
-    if obra.anio:
-        cat_str = f"{cat_str} · {obra.anio}"
-
-    partes_autor = []
+    credits: List[Tuple[str, str]] = []
     if obra.musica:
-        partes_autor.append(f"Música: {obra.musica}")
-    if obra.arreglo and obra.arreglo != obra.musica:
-        partes_autor.append(f"Arreglo: {obra.arreglo}")
+        credits.append(("Música", obra.musica.strip()))
     if obra.letra:
-        partes_autor.append(f"Texto: {obra.letra}")
-    autor_linea = "  ·  ".join(partes_autor[:3])
+        credits.append(("Letra", obra.letra.strip()))
+    if obra.arreglo and obra.arreglo.strip() != (obra.musica or "").strip():
+        credits.append(("Arreglo", obra.arreglo.strip()))
 
-    badges = []
+    resources: List[Tuple[str, str]] = []
     if obra.audio:
         dur = getattr(obra, "duracion", None)
-        badges.append(f"Audio {dur}" if dur else "Audio MP3")
+        resources.append(("audio", f"Audio · {dur}" if dur else "Audio MP3"))
     if obra.partitura:
-        badges.append("Partitura Interactiva")
+        resources.append(("score", "Partitura"))
     if obra.letras_acordes:
-        badges.append("Partitura PDF" if obra.tipo_pdf == "partitura" else "Letras y Acordes")
-    if obra.youtube_video_embed or obra.youtube_audio_embed:
-        badges.append("Video YouTube")
-    if obra.letras and obra.letras.get("sincronizada"):
-        badges.append("Letra Sincronizada")
+        if obra.tipo_pdf == "partitura":
+            resources.append(("download", "PDF" if obra.partitura else "Partitura PDF"))
+        else:
+            resources.append(("download", "Letras y Acordes"))
+    if not obra.audio and (obra.youtube_video_embed or obra.youtube_audio_embed):
+        resources.append(("video", "YouTube"))
 
-    wf = getattr(obra, "waveform", None)
-    peaks_tuple = tuple(wf) if wf else None
+    tags = list(obra.tags or [])
+    playlist_lbl = _format_playlist_label(tags)
+    wm_kind = _pick_watermark_kind(tags, titulo=obra.titulo or "")
 
     return render_song_og_png(
         titulo=obra.titulo,
-        kicker=cat_str,
-        autor_linea=autor_linea,
         descripcion=(obra.descripcion or "").strip(),
-        badges_tuple=tuple(badges),
-        cta_right="Escuchar obra  →",
-        peaks_tuple=peaks_tuple,
+        credits_tuple=tuple(credits),
+        resources_tuple=tuple(resources),
+        playlist_label=playlist_lbl,
+        watermark_kind=wm_kind,
     )
