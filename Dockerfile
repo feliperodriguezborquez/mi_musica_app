@@ -17,6 +17,13 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . /app/
 
+# Crear directorio de caché local y ejecutar Gunicorn con usuario sin privilegios (no-root)
+RUN useradd --create-home --shell /usr/sbin/nologin appuser \
+    && mkdir -p /app/instance/transpose_cache \
+    && chown -R appuser:appuser /app/instance
+
+USER appuser
+
 EXPOSE 5000
 
 ENV FLASK_APP=app.py

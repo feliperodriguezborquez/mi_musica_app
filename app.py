@@ -4,14 +4,21 @@ Módulo principal de Flask con configuración, rutas HTTP y ciclo de vida de la 
 """
 
 import gzip
+import hmac
+import html
 import io
 import os
 import re
 import json
+import secrets
+import threading
+import time
 import zipfile
 import datetime
+from collections import deque
 from functools import wraps
 from pathlib import Path
+from typing import Optional
 from dotenv import load_dotenv
 
 from flask import (
@@ -19,6 +26,7 @@ from flask import (
     url_for, session, flash, send_file, jsonify, make_response
 )
 from werkzeug.middleware.proxy_fix import ProxyFix
+from werkzeug.utils import secure_filename
 from sqlalchemy import text
 
 # Cargar variables de entorno locales desde .env si existe
@@ -30,8 +38,28 @@ load_dotenv()
 app = Flask(__name__)
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
-app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'dev_secret_key_default')
+_IS_PRODUCTION = bool(os.environ.get('RENDER') or os.environ.get('FLASK_ENV') == 'production')
+_INSECURE_SECRET_DEFAULTS = {'', 'dev_secret_key_default', 'dev_secret_key', 'dev_secret_key_change_me'}
+
+_raw_secret = os.environ.get('SECRET_KEY', '').strip()
+if _raw_secret in _INSECURE_SECRET_DEFAULTS:
+    if _IS_PRODUCTION:
+        app.logger.warning("SECRET_KEY ausente o por defecto en producción; generando clave efímera aleatoria.")
+        _raw_secret = secrets.token_hex(32)
+    else:
+        _raw_secret = _raw_secret or 'dev_secret_key_default'
+
+app.config['SECRET_KEY'] = _raw_secret
 app.config['ADMIN_PASSWORD'] = os.environ.get('ADMIN_PASSWORD', 'admin')
+
+# Blindaje de cookies de sesión y límite de tamaño de peticiones POST (mitigación DoS)
+app.config['SESSION_COOKIE_HTTPONLY'] = True
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+app.config['SESSION_COOKIE_SECURE'] = _IS_PRODUCTION or (os.environ.get('SESSION_COOKIE_SECURE', '0') == '1')
+app.config['PERMANENT_SESSION_LIFETIME'] = datetime.timedelta(hours=12)
+app.config['MAX_CONTENT_LENGTH'] = (
+    64 * 1024 * 1024 if os.environ.get('ENABLE_CANTAMUS') == '1' else 2 * 1024 * 1024
+)
 
 # Normalizar URL de PostgreSQL para compatibilidad con SQLAlchemy 2.0 en Render
 db_url = os.environ.get('DATABASE_URL', 'sqlite:///comentarios.db')
@@ -125,10 +153,69 @@ def sort_categories_for_page(categories, page_context='default'):
     return sorted_cats
 
 
+_YOUTUBE_ID_RE = re.compile(
+    r'(?:youtube(?:-nocookie)?\.com/(?:embed/|watch\?v=)|youtu\.be/)([A-Za-z0-9_-]{11})'
+)
+_YOUTUBE_BARE_ID_RE = re.compile(r'^[A-Za-z0-9_-]{11}$')
+_IFRAME_TITLE_RE = re.compile(r'title=["\']([^"\']{1,160})["\']', re.IGNORECASE)
+_YOUTUBE_START_RE = re.compile(r'[?&]start=(\d{1,5})\b')
+
+
+def sanitize_youtube_embed(raw_val: Optional[str]) -> Optional[str]:
+    """
+    Valida y normaliza cualquier iframe o enlace de YouTube a un <iframe> canónico
+    sin cookies de rastreo (youtube-nocookie.com) y libre de XSS.
+    Rechaza cualquier HTML arbitrario o dominio ajeno a YouTube.
+    """
+    if not raw_val:
+        return None
+    cleaned = raw_val.strip()
+    if not cleaned:
+        return None
+
+    m_id = _YOUTUBE_ID_RE.search(cleaned)
+    if m_id:
+        video_id = m_id.group(1)
+    elif _YOUTUBE_BARE_ID_RE.match(cleaned):
+        video_id = cleaned
+    else:
+        return None
+
+    m_title = _IFRAME_TITLE_RE.search(cleaned)
+    raw_title = html.unescape(m_title.group(1)).strip() if m_title else 'YouTube video player'
+    safe_title = html.escape(raw_title or 'YouTube video player', quote=True)
+
+    m_start = _YOUTUBE_START_RE.search(cleaned)
+    query = f"?start={m_start.group(1)}" if m_start else ""
+
+    return (
+        f'<iframe width="560" height="315" '
+        f'src="https://www.youtube-nocookie.com/embed/{video_id}{query}" '
+        f'title="{safe_title}" frameborder="0" '
+        f'allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" '
+        f'referrerpolicy="strict-origin-when-cross-origin" loading="lazy" allowfullscreen></iframe>'
+    )
+
+
+@app.template_filter('safe_youtube_embed')
+def safe_youtube_embed_filter(raw_val):
+    """Filtro de salida defensivo para garantizar que solo se rendericen iframes limpios de YouTube."""
+    return sanitize_youtube_embed(raw_val) or ''
+
+
 @app.template_filter('song_watermark_path')
 def song_watermark_path_filter(obra):
     """Filtro de Jinja para obtener la ruta en static/ de la marca de agua de una obra."""
     return get_song_watermark_filename(obra)
+
+
+def generate_csrf_token() -> str:
+    """Obtiene o genera un token CSRF criptográficamente aleatorio vinculado a la sesión actual."""
+    token = session.get('_csrf_token')
+    if not token:
+        token = secrets.token_hex(32)
+        session['_csrf_token'] = token
+    return token
 
 
 _BUILD_DATE_CACHE = None
@@ -137,7 +224,7 @@ _CSS_VERSION_CACHE = None
 
 @app.context_processor
 def inject_globals():
-    """Inyecta la fecha de compilación (cacheada en RAM), versión de CSS, día litúrgico de hoy y feature flags."""
+    """Inyecta la fecha de compilación (cacheada en RAM), versión de CSS, día litúrgico de hoy, CSRF y feature flags."""
     global _BUILD_DATE_CACHE, _CSS_VERSION_CACHE
     if _BUILD_DATE_CACHE is None:
         try:
@@ -157,7 +244,38 @@ def inject_globals():
         css_version=_CSS_VERSION_CACHE,
         FEATURES=FEATURES,
         liturgia_hoy=liturgia_hoy,
+        csrf_token=generate_csrf_token,
     )
+
+
+_DEFAULT_CSP = (
+    "default-src 'self'; "
+    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; "
+    "worker-src 'self' blob: https://cdnjs.cloudflare.com; "
+    "style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data: blob: https://i.ytimg.com; "
+    "font-src 'self' data:; "
+    "media-src 'self' blob:; "
+    "connect-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; "
+    "frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com; "
+    "frame-ancestors 'self'; "
+    "object-src 'none'; "
+    "base-uri 'self';"
+)
+
+
+@app.after_request
+def apply_security_headers(response):
+    """Aplica cabeceras HTTP defensivas estándar (CSP, HSTS, anti-clickjacking y anti-MIME-sniffing)."""
+    response.headers.setdefault('X-Content-Type-Options', 'nosniff')
+    response.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
+    response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
+    response.headers.setdefault('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
+    if request.is_secure or _IS_PRODUCTION:
+        response.headers.setdefault('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
+    if 'Content-Security-Policy' not in response.headers:
+        response.headers['Content-Security-Policy'] = _DEFAULT_CSP
+    return response
 
 
 @app.after_request
@@ -191,13 +309,56 @@ def compress_text_responses(response):
 
 
 # ============================================================
-# DECORADORES Y HOOKS DE SEGURIDAD
+# DECORADORES, RATE LIMITING Y HOOKS DE SEGURIDAD
 # ============================================================
+_RATE_LIMIT_LOCK = threading.Lock()
+_RATE_LIMIT_BUCKETS = {}
+
+
+def _is_rate_limited(bucket: str, key: str, max_hits: int, window_seconds: int, record_hit: bool = True) -> bool:
+    """Controlador ligero y thread-safe de frecuencia por IP con ventana deslizante en memoria."""
+    if app.config.get('TESTING') and not app.config.get('RATE_LIMIT_ENABLED_IN_TESTS'):
+        return False
+    now = time.monotonic()
+    cutoff = now - window_seconds
+    bkey = (bucket, key or 'unknown')
+    with _RATE_LIMIT_LOCK:
+        if len(_RATE_LIMIT_BUCKETS) > 2048:
+            stale_keys = [k for k, dq in _RATE_LIMIT_BUCKETS.items() if not dq or dq[-1] <= cutoff]
+            for k in stale_keys:
+                _RATE_LIMIT_BUCKETS.pop(k, None)
+        dq = _RATE_LIMIT_BUCKETS.get(bkey)
+        if dq is None:
+            dq = deque()
+            _RATE_LIMIT_BUCKETS[bkey] = dq
+        while dq and dq[0] <= cutoff:
+            dq.popleft()
+        if len(dq) >= max_hits:
+            return True
+        if record_hit:
+            dq.append(now)
+        return False
+
+
+def _reset_rate_limit(bucket: str, key: str) -> None:
+    with _RATE_LIMIT_LOCK:
+        _RATE_LIMIT_BUCKETS.pop((bucket, key or 'unknown'), None)
+
+
 def _safe_next_url(target: str) -> str:
-    """Valida que una URL de redirección post-login sea relativa e interna."""
-    if target and target.startswith('/') and not target.startswith('//'):
+    """Valida que una URL de redirección post-login sea estrictamente relativa e interna."""
+    if target and target.startswith('/') and not target.startswith('//') and '\\' not in target:
         return target
     return url_for('index')
+
+
+def _is_within_directory(target_path: Path, base_dir: Path) -> bool:
+    """Comprueba de forma segura que target_path resuelve dentro de base_dir."""
+    try:
+        target_path.resolve().relative_to(base_dir.resolve())
+        return True
+    except ValueError:
+        return False
 
 
 def login_required(f):
@@ -211,13 +372,24 @@ def login_required(f):
 
 
 @app.before_request
-def check_feature_gates():
+def check_feature_gates_and_csrf():
     if request.path.startswith('/formacion') and not FEATURES.get('formacion_liturgica', False):
         abort(404)
     if request.path.startswith('/cantamus') and not FEATURES.get('cantamus', False):
         abort(404)
     if request.path.startswith('/calendario') and not FEATURES.get('calendario_liturgico', True):
         abort(404)
+
+    if request.method in ('POST', 'PUT', 'PATCH', 'DELETE'):
+        if not (app.config.get('TESTING') and not app.config.get('CSRF_ENABLED_IN_TESTS')):
+            expected_token = session.get('_csrf_token')
+            submitted_token = (
+                request.form.get('csrf_token')
+                or request.headers.get('X-CSRF-Token')
+                or ''
+            )
+            if not expected_token or not submitted_token or not hmac.compare_digest(str(expected_token), str(submitted_token)):
+                abort(400)
 
 
 @app.errorhandler(404)
@@ -248,8 +420,9 @@ def health_check():
         db.session.execute(text('SELECT 1')).scalar()
         return jsonify(health_data), 200
     except Exception as e:
+        app.logger.error("Health check DB error: %s", e)
         health_data['status'] = 'unhealthy'
-        health_data['database'] = f'error: {str(e)}'
+        health_data['database'] = 'disconnected'
         return jsonify(health_data), 503
 
 
@@ -644,15 +817,22 @@ def ver_formacion_embed(doc_id):
             html_doc = html_doc.replace('<HEAD>', '<HEAD>' + style_inject, 1)
         else:
             html_doc = style_inject + html_doc
-        return html_doc
+        resp = make_response(html_doc)
+        resp.headers['Content-Security-Policy'] = (
+            "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src https://www.vatican.va data:;"
+        )
+        return resp
     except Exception as exc:
-        return (
+        app.logger.warning("Error cargando vista previa Vatican.va (%s): %s", target_url, exc)
+        safe_url = html.escape(target_url, quote=True)
+        resp = make_response(
             f"<html><body style='font-family:sans-serif;padding:24px;'>"
             f"<h3>No se pudo cargar la vista previa directa desde Vatican.va</h3>"
-            f"<p>Detalle: {exc}</p>"
-            f"<p><a href='{target_url}' target='_blank' rel='noopener'>Abrir documento directamente en Vatican.va ↗</a></p>"
+            f"<p><a href='{safe_url}' target='_blank' rel='noopener noreferrer'>Abrir documento directamente en Vatican.va ↗</a></p>"
             f"</body></html>"
         )
+        resp.headers['Content-Security-Policy'] = "sandbox allow-popups allow-popups-to-escape-sandbox; default-src 'none'; style-src 'unsafe-inline';"
+        return resp
 
 
 # ============================================================
@@ -848,7 +1028,8 @@ def descargar_partituras_zip(slug):
 
     grupos = classify_song_downloads(obra)
     allowed = grupos['allowed_paths']
-    seleccionados = [p for p in request.form.getlist('archivos') if p in allowed]
+    # Deduplicar preservando orden para evitar amplificación de memoria RAM (DoS)
+    seleccionados = list(dict.fromkeys(p for p in request.form.getlist('archivos') if p in allowed))
     if not seleccionados:
         flash('Selecciona al menos una partitura o particella para descargar en ZIP.', 'info')
         return redirect(url_for('ver_obra', slug=obra.slug))
@@ -859,7 +1040,7 @@ def descargar_partituras_zip(slug):
     with zipfile.ZipFile(mem_zip, mode='w', compression=zipfile.ZIP_DEFLATED) as zf:
         for rel_path in seleccionados:
             abs_file = (static_root / rel_path).resolve()
-            if abs_file.is_file() and str(abs_file).startswith(str(static_root.resolve())):
+            if abs_file.is_file() and _is_within_directory(abs_file, static_root):
                 zf.write(abs_file, arcname=abs_file.name)
                 added += 1
 
@@ -893,7 +1074,7 @@ def api_partitura_transpuesta(slug):
 
     static_root = Path(__file__).resolve().parent / 'static'
     abs_score = (static_root / obra.partitura).resolve()
-    if not abs_score.is_file() or not str(abs_score).startswith(str(static_root.resolve())):
+    if not abs_score.is_file() or not _is_within_directory(abs_score, static_root):
         abort(404)
 
     is_download = (request.args.get('download') == '1')
@@ -925,7 +1106,7 @@ def api_score_sync(slug):
 
     static_root = Path(__file__).resolve().parent / 'static'
     abs_score = (static_root / obra.partitura).resolve()
-    if not abs_score.is_file() or not str(abs_score).startswith(str(static_root.resolve())):
+    if not abs_score.is_file() or not _is_within_directory(abs_score, static_root):
         abort(404)
 
     timeline = get_calibrated_score_timeline(str(abs_score), obra.letras)
@@ -1044,7 +1225,7 @@ def api_acordes_guitarra(slug):
 
     static_root = Path(__file__).resolve().parent / 'static'
     abs_pdf = (static_root / obra.letras_acordes).resolve()
-    if not abs_pdf.is_file() or not str(abs_pdf).startswith(str(static_root.resolve())):
+    if not abs_pdf.is_file() or not _is_within_directory(abs_pdf, static_root):
         abort(404)
 
     sheet = extract_chord_sheet_from_pdf(str(abs_pdf), abs_pdf.stat().st_mtime)
@@ -1082,22 +1263,43 @@ def og_catalogo_png():
 # ============================================================
 @app.route('/login', methods=['GET', 'POST'])
 def login():
-    """Inicio de sesión administrativo con redirección segura al destino previo."""
+    """Inicio de sesión administrativo con protección anti-fuerza-bruta, comparación constante y rotación de sesión."""
     next_target = request.args.get('next', '')
     if request.method == 'POST':
         next_target = request.form.get('next', '') or next_target
-        if request.form.get('password') == app.config['ADMIN_PASSWORD']:
+        client_ip = request.remote_addr or 'unknown'
+
+        if _is_rate_limited('login_fail', client_ip, max_hits=5, window_seconds=900, record_hit=False):
+            flash('Demasiados intentos fallidos. Espera 15 minutos antes de volver a intentarlo.', 'danger')
+            return render_template('login.html', next_url=next_target), 429
+
+        expected_pw = str(app.config.get('ADMIN_PASSWORD') or '')
+        submitted_pw = str(request.form.get('password') or '')
+
+        # En producción (Render), bloquear inicio de sesión si ADMIN_PASSWORD quedó vacía o con el valor 'admin' por defecto
+        if _IS_PRODUCTION and expected_pw in ('', 'admin'):
+            app.logger.error("Intento de login bloqueado: ADMIN_PASSWORD insegura o por defecto en producción.")
+            flash('El acceso administrativo está deshabilitado hasta configurar una contraseña segura en el servidor.', 'danger')
+            return render_template('login.html', next_url=next_target), 403
+
+        if expected_pw and hmac.compare_digest(submitted_pw.encode('utf-8'), expected_pw.encode('utf-8')):
+            _reset_rate_limit('login_fail', client_ip)
+            session.clear()
+            session.permanent = True
             session['logged_in'] = True
+            session['_csrf_token'] = secrets.token_hex(32)
             flash('Sesión de administrador iniciada.', 'success')
             return redirect(_safe_next_url(next_target))
+
+        _is_rate_limited('login_fail', client_ip, max_hits=5, window_seconds=900, record_hit=True)
         flash('Contraseña incorrecta.', 'danger')
     return render_template('login.html', next_url=next_target)
 
 
-@app.route('/logout')
+@app.route('/logout', methods=['POST'])
 def logout():
-    """Cierre de sesión administrativo."""
-    session.pop('logged_in', None)
+    """Cierre de sesión administrativo seguro vía POST."""
+    session.clear()
     flash('Has cerrado sesión.', 'info')
     return redirect(url_for('index'))
 
@@ -1107,7 +1309,7 @@ def logout():
 # ============================================================
 @app.route('/composicion/<int:comp_id>/add_comment', methods=['POST'])
 def add_comment(comp_id):
-    """Registra un nuevo comentario validado en una obra."""
+    """Registra un nuevo comentario validado y limitado por IP en una obra."""
     obra = db.session.get(Cancion, comp_id)
     if not obra:
         abort(404)
@@ -1115,6 +1317,17 @@ def add_comment(comp_id):
     # Honeypot anti-spam silencioso
     if request.form.get('website', '').strip():
         return redirect(url_for('ver_composicion', comp_id=comp_id))
+
+    return_params = {
+        k: request.form.get(k)
+        for k in ('context', 'tag_name', 'search', 'sort_by', 'categoria')
+        if request.form.get(k)
+    }
+
+    client_ip = request.remote_addr or 'unknown'
+    if _is_rate_limited('comment_post', client_ip, max_hits=5, window_seconds=600):
+        flash('Has enviado demasiados comentarios seguidos. Espera unos minutos antes de publicar otro.', 'danger')
+        return redirect(url_for('ver_obra', slug=obra.slug, **return_params))
 
     autor = request.form.get('autor', '').strip()[:80]
     contenido = request.form.get('contenido', '').strip()[:2000]
@@ -1124,11 +1337,6 @@ def add_comment(comp_id):
         db.session.commit()
         flash('¡Gracias! Tu comentario ha sido publicado.', 'success')
 
-    return_params = {
-        k: request.form.get(k)
-        for k in ('context', 'tag_name', 'search', 'sort_by', 'categoria')
-        if request.form.get(k)
-    }
     return redirect(url_for('ver_obra', slug=obra.slug, **return_params))
 
 
@@ -1175,8 +1383,8 @@ def _populate_cancion_from_form(cancion: Cancion) -> None:
     tipo = _clean_opt_str(request.form.get('tipo'))
     cancion.tipo = tipo if tipo in ('local', 'youtube_selectable') else (cancion.tipo or 'local')
 
-    cancion.youtube_video_embed = _clean_opt_str(request.form.get('youtube_video_embed'))
-    cancion.youtube_audio_embed = _clean_opt_str(request.form.get('youtube_audio_embed'))
+    cancion.youtube_video_embed = sanitize_youtube_embed(request.form.get('youtube_video_embed'))
+    cancion.youtube_audio_embed = sanitize_youtube_embed(request.form.get('youtube_audio_embed'))
     cancion.interprete = _clean_opt_str(request.form.get('interprete'))
 
     tipo_pdf = _clean_opt_str(request.form.get('tipo_pdf'))
@@ -1405,15 +1613,26 @@ def cantamus_view():
     return render_template('cantamus.html', recent_scores=recent, page_context='cantamus')
 
 
+def _is_allowed_cantamus_path(filepath: str) -> bool:
+    """Restringe rutas locales de Cantamus a los directorios de partituras conocidos."""
+    if not filepath:
+        return False
+    from scripts.cantamus_pipeline import KNOWN_SCORE_DIRS
+    candidate = Path(filepath).resolve()
+    if not candidate.is_file() or candidate.suffix.lower() not in ('.musicxml', '.xml', '.mxl', '.mscz'):
+        return False
+    return any(_is_within_directory(candidate, d) for d in KNOWN_SCORE_DIRS if d.exists())
+
+
 @app.route('/cantamus/inspect', methods=['POST'])
 @login_required
 def cantamus_inspect():
-    """Inspecciona metadatos y tempos de una partitura MusicXML/MXL."""
+    """Inspecciona metadatos y tempos de una partitura MusicXML/MXL dentro de directorios permitidos."""
     from scripts.cantamus_pipeline import inspect_score_info
     data = request.get_json() or {}
     filepath = data.get('filepath')
-    if not filepath or not os.path.exists(filepath):
-        return jsonify({'error': 'Archivo no encontrado'}), 404
+    if not filepath or not _is_allowed_cantamus_path(filepath):
+        return jsonify({'error': 'Archivo no permitido o no encontrado'}), 404
     info = inspect_score_info(filepath)
     return jsonify(info)
 
@@ -1432,13 +1651,14 @@ def cantamus_process():
     temp_upload = None
 
     if uploaded_file and uploaded_file.filename:
+        safe_name = secure_filename(Path(uploaded_file.filename).name) or 'score.musicxml'
         temp_dir = Path.home() / 'Downloads'
         temp_dir.mkdir(parents=True, exist_ok=True)
-        temp_upload = temp_dir / f"_upload_{Path(uploaded_file.filename).name}"
+        temp_upload = temp_dir / f"_upload_{secrets.token_hex(6)}_{safe_name}"
         uploaded_file.save(str(temp_upload))
         target_path = temp_upload
-    elif filepath and os.path.exists(filepath):
-        target_path = Path(filepath)
+    elif filepath and _is_allowed_cantamus_path(filepath):
+        target_path = Path(filepath).resolve()
     else:
         flash("No se proporcionó un archivo válido.", "danger")
         return redirect(url_for('cantamus_view'))
@@ -1529,9 +1749,12 @@ def cantamus_mix():
 
     temp_dir = Path.home() / 'Downloads'
     temp_dir.mkdir(parents=True, exist_ok=True)
-    vocal_temp = temp_dir / f"_temp_voces_{Path(vocal_file.filename).name}"
-    inst_temp = temp_dir / f"_temp_inst_{Path(inst_file.filename).name}"
-    clean_stem = re.sub(r'(_Cantamus|_voces|_vocal).*$', '', Path(vocal_file.filename).stem, flags=re.IGNORECASE)
+    safe_vocal = secure_filename(Path(vocal_file.filename).name) or 'voces.mp3'
+    safe_inst = secure_filename(Path(inst_file.filename).name) or 'inst.mp3'
+    rand_tag = secrets.token_hex(6)
+    vocal_temp = temp_dir / f"_temp_voces_{rand_tag}_{safe_vocal}"
+    inst_temp = temp_dir / f"_temp_inst_{rand_tag}_{safe_inst}"
+    clean_stem = re.sub(r'(_Cantamus|_voces|_vocal).*$', '', Path(safe_vocal).stem, flags=re.IGNORECASE) or 'Cancion'
     out_master = temp_dir / f"{clean_stem}_Master_MuseSounds_Cantamus.mp3"
 
     try:
@@ -1610,4 +1833,4 @@ initialize_database()
 
 
 if __name__ == '__main__':
-    app.run(debug=True)
+    app.run(debug=(not _IS_PRODUCTION and os.environ.get('FLASK_DEBUG', '1') == '1'))

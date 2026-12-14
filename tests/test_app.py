@@ -497,5 +497,100 @@ class RoutesAndAdminWorkflowTests(unittest.TestCase):
         self.assertIn("parseXmlSectionMeta", obra_html)
 
 
+class SecurityAndPrivacyHardeningTests(unittest.TestCase):
+    """Verifica defensas de seguridad (CSRF, rate limit, cabeceras, ZIP DoS, sanitización XSS) y privacidad."""
+
+    def setUp(self):
+        app.config["TESTING"] = True
+        app.config["ADMIN_PASSWORD"] = "StrongTestPass!2026"
+        app.config["CSRF_ENABLED_IN_TESTS"] = False
+        app.config["RATE_LIMIT_ENABLED_IN_TESTS"] = False
+        from app import _RATE_LIMIT_BUCKETS
+        _RATE_LIMIT_BUCKETS.clear()
+
+        with app.app_context():
+            db.drop_all()
+            db.create_all()
+            from sincronizar_canciones import sincronizar_canciones_desde_json
+            sincronizar_canciones_desde_json(app, json_path=str(REPO_ROOT / "data.json"), quiet=True)
+
+        self.client = app.test_client()
+
+    def tearDown(self):
+        app.config["CSRF_ENABLED_IN_TESTS"] = False
+        app.config["RATE_LIMIT_ENABLED_IN_TESTS"] = False
+        from app import _RATE_LIMIT_BUCKETS
+        _RATE_LIMIT_BUCKETS.clear()
+        with app.app_context():
+            db.session.remove()
+            db.engine.dispose()
+
+    def test_security_headers_and_zero_google_fonts_leak(self):
+        resp = self.client.get("/")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.headers.get("X-Content-Type-Options"), "nosniff")
+        self.assertEqual(resp.headers.get("X-Frame-Options"), "SAMEORIGIN")
+        self.assertEqual(resp.headers.get("Referrer-Policy"), "strict-origin-when-cross-origin")
+        self.assertIn("frame-ancestors 'self'", resp.headers.get("Content-Security-Policy", ""))
+
+        html_body = resp.get_data(as_text=True)
+        self.assertNotIn("fonts.googleapis.com", html_body)
+        self.assertNotIn("fonts.gstatic.com", html_body)
+        self.assertIn("sha384-", html_body)
+
+    def test_csrf_protection_blocks_forged_posts_and_allows_valid_token(self):
+        import re
+        app.config["CSRF_ENABLED_IN_TESTS"] = True
+
+        # POST sin token CSRF -> rechazado con 400
+        r_forged = self.client.post("/composicion/1/add_comment", data={"autor": "X", "contenido": "Y"})
+        self.assertEqual(r_forged.status_code, 400)
+
+        # Obtener token CSRF real desde GET /login y autenticar legítimamente
+        login_page = self.client.get("/login").get_data(as_text=True)
+        m = re.search(r'name="csrf_token"\s+value="([a-f0-9]+)"', login_page)
+        self.assertIsNotNone(m)
+        token = m.group(1)
+
+        r_ok = self.client.post("/login", data={"password": "StrongTestPass!2026", "csrf_token": token})
+        self.assertEqual(r_ok.status_code, 302)
+
+        # /logout por GET debe rechazarse (405 Method Not Allowed)
+        self.assertEqual(self.client.get("/logout").status_code, 405)
+
+    def test_login_rate_limiting_blocks_brute_force(self):
+        app.config["RATE_LIMIT_ENABLED_IN_TESTS"] = True
+        for _ in range(5):
+            r = self.client.post("/login", data={"password": "wrong"})
+            self.assertEqual(r.status_code, 200)
+
+        # El 6.º intento seguido debe devolver 429 Too Many Requests incluso con contraseña válida
+        r_blocked = self.client.post("/login", data={"password": "StrongTestPass!2026"})
+        self.assertEqual(r_blocked.status_code, 429)
+
+    def test_zip_download_deduplicates_repeated_files_against_oom(self):
+        import zipfile, io
+        repeated = ["media/El Tesoro-Soprano.pdf"] * 250
+        resp = self.client.post("/cancion/el-tesoro/descargar-zip", data={"archivos": repeated})
+        self.assertEqual(resp.status_code, 200)
+        zf = zipfile.ZipFile(io.BytesIO(resp.data))
+        self.assertEqual(zf.namelist(), ["El Tesoro-Soprano.pdf"])
+
+    def test_youtube_sanitizer_and_nocookie_embeds(self):
+        from app import sanitize_youtube_embed
+        self.assertIsNone(sanitize_youtube_embed("<script>alert(1)</script>"))
+        self.assertIsNone(sanitize_youtube_embed('<iframe src="https://evil.example.com/embed/12345678901"></iframe>'))
+
+        clean = sanitize_youtube_embed(
+            '<iframe src="https://www.youtube.com/embed/oG8oZuy1bd4?si=TRACKING123" title="El Tesoro"></iframe>'
+        )
+        self.assertIn("https://www.youtube-nocookie.com/embed/oG8oZuy1bd4", clean)
+        self.assertNotIn("si=", clean)
+        self.assertIn('loading="lazy"', clean)
+
+        # Cantamus web deshabilitado por defecto en producción / entorno estándar
+        self.assertEqual(self.client.get("/cantamus").status_code, 404)
+
+
 if __name__ == "__main__":
     unittest.main()

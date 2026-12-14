@@ -469,7 +469,7 @@
             "Composición",
             "Arreglo"
         ],
-        "youtube_video_embed": "<iframe width=\"560\" height=\"315\" src=\"https://www.youtube.com/embed/TwVPzHlobQs\" title=\"Santo\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe>",
+        "youtube_video_embed": "<iframe width=\"560\" height=\"315\" src=\"https://www.youtube-nocookie.com/embed/TwVPzHlobQs\" title=\"Santo\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" loading=\"lazy\" allowfullscreen></iframe>",
         "youtube_audio_embed": null,
         "interprete": null,
         "tipo_pdf": "partitura",
@@ -683,8 +683,8 @@
             "Composición",
             "Arreglo"
         ],
-        "youtube_video_embed": "<iframe width=\"560\" height=\"315\" src=\"https://www.youtube.com/embed/N-NbPumDRxA?si=rZMWWiTpZuCPNWV1\" title=\"YouTube video player\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe>",
-        "youtube_audio_embed": "<iframe width=\"560\" height=\"315\" src=\"https://www.youtube.com/embed/v_kBycuLVTY?si=4bygFyP_lJmSoR6_\" title=\"YouTube video player\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe>",
+        "youtube_video_embed": "<iframe width=\"560\" height=\"315\" src=\"https://www.youtube-nocookie.com/embed/N-NbPumDRxA\" title=\"YouTube video player\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" loading=\"lazy\" allowfullscreen></iframe>",
+        "youtube_audio_embed": "<iframe width=\"560\" height=\"315\" src=\"https://www.youtube-nocookie.com/embed/v_kBycuLVTY\" title=\"YouTube video player\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" loading=\"lazy\" allowfullscreen></iframe>",
         "interprete": "Coro Misión País",
         "tipo_pdf": "partitura"
     },
@@ -712,7 +712,7 @@
             "Arreglo"
         ],
         "youtube_video_embed": null,
-        "youtube_audio_embed": "<iframe width=\"560\" height=\"315\" src=\"https://www.youtube.com/embed/wqtjGwHt9Mg?si=WGlx-BeH5jehGpbG\" title=\"YouTube video player\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe>",
+        "youtube_audio_embed": "<iframe width=\"560\" height=\"315\" src=\"https://www.youtube-nocookie.com/embed/wqtjGwHt9Mg\" title=\"YouTube video player\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" loading=\"lazy\" allowfullscreen></iframe>",
         "interprete": "Coro Misión País",
         "tipo_pdf": "partitura"
     },
@@ -3155,7 +3155,7 @@
             "Composición",
             "Arreglo"
         ],
-        "youtube_video_embed": "<iframe width=\"560\" height=\"315\" src=\"https://www.youtube.com/embed/kk2Jq6RyIdY\" title=\"Miserere (Salmo 50)\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe>",
+        "youtube_video_embed": "<iframe width=\"560\" height=\"315\" src=\"https://www.youtube-nocookie.com/embed/kk2Jq6RyIdY\" title=\"Miserere (Salmo 50)\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" loading=\"lazy\" allowfullscreen></iframe>",
         "youtube_audio_embed": null,
         "interprete": null,
         "tipo_pdf": "partitura",
@@ -4267,8 +4267,8 @@
             "Composición",
             "Arreglo"
         ],
-        "youtube_video_embed": "<iframe width=\"560\" height=\"315\" src=\"https://www.youtube.com/embed/NAuEExyp4ks\" title=\"Arreglo para Cuerdas\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe>",
-        "youtube_audio_embed": "<iframe width=\"560\" height=\"315\" src=\"https://www.youtube.com/embed/4DER26xd5EY\" title=\"Arreglo para Órgano\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe>",
+        "youtube_video_embed": "<iframe width=\"560\" height=\"315\" src=\"https://www.youtube-nocookie.com/embed/NAuEExyp4ks\" title=\"Arreglo para Cuerdas\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" loading=\"lazy\" allowfullscreen></iframe>",
+        "youtube_audio_embed": "<iframe width=\"560\" height=\"315\" src=\"https://www.youtube-nocookie.com/embed/4DER26xd5EY\" title=\"Arreglo para Órgano\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" loading=\"lazy\" allowfullscreen></iframe>",
         "interprete": null,
         "tipo_pdf": "partitura",
         "ensambles": [
@@ -4478,7 +4478,7 @@
             "Composición",
             "Arreglo"
         ],
-        "youtube_video_embed": "<iframe width=\"560\" height=\"315\" src=\"https://www.youtube.com/embed/BBCPpa0fdC4\" title=\"Eripe Me (Salmo 142)\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe>",
+        "youtube_video_embed": "<iframe width=\"560\" height=\"315\" src=\"https://www.youtube-nocookie.com/embed/BBCPpa0fdC4\" title=\"Eripe Me (Salmo 142)\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" loading=\"lazy\" allowfullscreen></iframe>",
         "youtube_audio_embed": null,
         "interprete": null,
         "tipo_pdf": "partitura",
@@ -4644,7 +4644,7 @@
             "Arreglo"
         ],
         "youtube_video_embed": null,
-        "youtube_audio_embed": "<iframe width=\"560\" height=\"315\" src=\"https://www.youtube.com/embed/ZPPhxwEmzvI?si=HQJDDrpFKsFgVzzp\" title=\"YouTube video player\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe>",
+        "youtube_audio_embed": "<iframe width=\"560\" height=\"315\" src=\"https://www.youtube-nocookie.com/embed/ZPPhxwEmzvI\" title=\"YouTube video player\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" loading=\"lazy\" allowfullscreen></iframe>",
         "interprete": "Coro Misión País",
         "tipo_pdf": "partitura",
         "descargas": [
@@ -4757,7 +4757,7 @@
         "categorias": [
             "Arreglo"
         ],
-        "youtube_video_embed": "<iframe width=\"560\" height=\"315\" src=\"https://www.youtube.com/embed/oG8oZuy1bd4\" title=\"El Tesoro\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe>",
+        "youtube_video_embed": "<iframe width=\"560\" height=\"315\" src=\"https://www.youtube-nocookie.com/embed/oG8oZuy1bd4\" title=\"El Tesoro\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" loading=\"lazy\" allowfullscreen></iframe>",
         "youtube_audio_embed": null,
         "interprete": "Rodrigo Correa, Enrique Da Fonseca, Manuel Lorca, Gonzalo Villaseca, José Tomás Pérez y Coro Misión País",
         "tipo_pdf": "partitura",

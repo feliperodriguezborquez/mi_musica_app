@@ -68,7 +68,7 @@ En `constants.py` puedes activar o desactivar funcionalidades de interfaz en cua
 | `floating_player` | `True` | Reproductor inferior persistente con letras y cola |
 | `category_pills` | `True` | Selector segmentado `Todas / Composiciones / Arreglos` |
 | `ideas_admin` | `True` | Tablero Kanban administrativo en `/admin/ideas` |
-| `cantamus` | `True` | Panel *Cantāmus Studio* en `/cantamus` (solo admin) |
+| `cantamus` | `False` | Panel *Cantāmus Studio* en `/cantamus` (solo local con `ENABLE_CANTAMUS=1`) |
 | `formacion_liturgica` | `False` | Portal de estudio litúrgico en `/formacion` |
 | `resource_badges_in_cards` | `True` | Íconos discretos de recursos (`🎼`, `📄`, `🎬`) y año en tarjetas |
 | `inline_lyrics_detail` | `True` | Acordeón desplegable para leer la letra completa en cada obra |

@@ -1,7 +1,7 @@
 # Instrucciones del Proyecto: mi_musica_app
 
 ## Pipeline de Producción Musical
-El flujo completo de exportación y producción está documentado detalladamente en [PIPELINE_PRODUCCION.md](file:///c:/Users/felip/OneDrive%20-%20uc.cl/Yo/IA/GitHub/mi_musica_app/PIPELINE_PRODUCCION.md).
+El flujo completo de exportación y producción está documentado detalladamente en [PIPELINE_PRODUCCION.md](PIPELINE_PRODUCCION.md).
 
 ### Reglas Clave:
 1. **Exportación Cantamus**:
@@ -10,7 +10,7 @@ El flujo completo de exportación y producción está documentado detalladamente
      .\.venv\Scripts\python.exe scripts\procesar_cantamus_one_shot.py
      ```
    - El script detecta la partitura más reciente en la nube de MuseScore (`cloud_scores`) o en `Downloads`, filtra cuerdas vocales, normaliza fonética/sinalefas, bakea curvas de tempo/ritardando y genera el archivo `*_Cantamus.musicxml`.
-   - Copiar el archivo generado a `C:\Users\felip\Downloads\<Nombre>_Cantamus.musicxml` para fácil acceso.
+   - Copiar el archivo generado a `$HOME\Downloads\<Nombre>_Cantamus.musicxml` para fácil acceso.
 
 2. **Mezcla Master (Cantamus + MuseSounds)**:
    - Combinar el audio vocal de Cantamus con el instrumental de MuseSounds usando:

@@ -64,6 +64,7 @@
         <!-- Columna Derecha: Parámetros y Procesamiento -->
         <div class="cantamus-col">
             <form id="cantamus-form" action="{{ url_for('cantamus_process') }}" method="POST" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="filepath" id="selected-filepath" value="">
                 <input type="hidden" name="action_type" id="action-type" value="download">
 
@@ -151,6 +152,7 @@
         </p>
 
         <form action="{{ url_for('cantamus_mix') }}" method="POST" enctype="multipart/form-data">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="form-group-row">
                 <div class="form-group">
                     <label><strong>1. Audio de Voces (Cantāmus)</strong></label>
@@ -588,7 +590,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
         fetch('{{ url_for("cantamus_inspect") }}', {
             method: 'POST',
-            headers: {'Content-Type': 'application/json'},
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-Token': '{{ csrf_token() }}'
+            },
             body: JSON.stringify({filepath: path})
         })
         .then(res => res.json())

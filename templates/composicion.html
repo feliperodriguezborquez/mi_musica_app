@@ -1204,21 +1204,40 @@
                                         for (const family in groupedInstruments) {
                                             const familyContainer = document.createElement('div');
                                             familyContainer.className = 'instrument-family-group';
-                                            familyContainer.innerHTML = `
-                                                <div class="instrument-checkbox-item master">
-                                                    <input type="checkbox" id="family-check-${family}" data-family="${family}" checked>
-                                                    <label for="family-check-${family}">${family}</label>
-                                                </div>
-                                                <div class="family-separator"></div>
-                                            `;
+
+                                            const masterRow = document.createElement('div');
+                                            masterRow.className = 'instrument-checkbox-item master';
+                                            const famCb = document.createElement('input');
+                                            famCb.type = 'checkbox';
+                                            famCb.id = `family-check-${family}`;
+                                            famCb.dataset.family = family;
+                                            famCb.checked = true;
+                                            const famLbl = document.createElement('label');
+                                            famLbl.htmlFor = famCb.id;
+                                            famLbl.textContent = family;
+                                            masterRow.appendChild(famCb);
+                                            masterRow.appendChild(famLbl);
+                                            familyContainer.appendChild(masterRow);
+
+                                            const sep = document.createElement('div');
+                                            sep.className = 'family-separator';
+                                            familyContainer.appendChild(sep);
+
                                             groupedInstruments[family].forEach(({ instrument, index }) => {
-                                                const checkedAttr = instrument.Visible !== false ? 'checked' : '';
-                                                familyContainer.innerHTML += `
-                                                    <div class="instrument-checkbox-item">
-                                                        <input type="checkbox" id="instr-check-${index}" data-instrument-index="${index}" data-family-member="${family}" ${checkedAttr}>
-                                                        <label for="instr-check-${index}">${instrument.Name}</label>
-                                                    </div>
-                                                `;
+                                                const itemRow = document.createElement('div');
+                                                itemRow.className = 'instrument-checkbox-item';
+                                                const cb = document.createElement('input');
+                                                cb.type = 'checkbox';
+                                                cb.id = `instr-check-${index}`;
+                                                cb.dataset.instrumentIndex = String(index);
+                                                cb.dataset.familyMember = family;
+                                                cb.checked = (instrument.Visible !== false);
+                                                const lbl = document.createElement('label');
+                                                lbl.htmlFor = cb.id;
+                                                lbl.textContent = instrument.Name || '';
+                                                itemRow.appendChild(cb);
+                                                itemRow.appendChild(lbl);
+                                                familyContainer.appendChild(itemRow);
                                             });
                                             filterBody.appendChild(familyContainer);
                                         }
@@ -1517,10 +1536,10 @@
                             <button type="button" class="player-button" onclick="showLocalYtPlayer('audio')">Arreglo Órgano (YouTube)</button>
                         </div>
                         <div id="localYtVideoPlayer" class="embed-container">
-                            {{ obra.youtube_video_embed | safe }}
+                            {{ obra.youtube_video_embed | safe_youtube_embed | safe }}
                         </div>
                         <div id="localYtAudioPlayer" class="embed-container" style="display:none;">
-                            {{ obra.youtube_audio_embed | safe }}
+                            {{ obra.youtube_audio_embed | safe_youtube_embed | safe }}
                         </div>
                         <script>
                             window.showLocalYtPlayer = function(type) {
@@ -1537,7 +1556,7 @@
                         </script>
                     {% else %}
                         <div class="embed-container">
-                            {{ (obra.youtube_video_embed or obra.youtube_audio_embed) | safe }}
+                            {{ (obra.youtube_video_embed or obra.youtube_audio_embed) | safe_youtube_embed | safe }}
                         </div>
                     {% endif %}
                 </div>
@@ -1553,10 +1572,10 @@
                     <button type="button" class="player-button" onclick="showPlayer('video')">Ver Video</button>
                 </div>
                 <div id="audioPlayer" class="embed-container">
-                    {{ obra.youtube_audio_embed | safe }}
+                    {{ obra.youtube_audio_embed | safe_youtube_embed | safe }}
                 </div>
                 <div id="videoPlayer" class="embed-container" style="display:none;">
-                    {{ obra.youtube_video_embed | safe }}
+                    {{ obra.youtube_video_embed | safe_youtube_embed | safe }}
                 </div>
                 <script>
                     window.showPlayer = function(type) {
@@ -1574,7 +1593,7 @@
             {% else %}
                 <h4>Escuchar Canción</h4>
                 <div class="embed-container">
-                    {{ (obra.youtube_audio_embed or obra.youtube_video_embed) | safe }}
+                    {{ (obra.youtube_audio_embed or obra.youtube_video_embed) | safe_youtube_embed | safe }}
                 </div>
             {% endif %}
             </div>
@@ -1676,6 +1695,7 @@
             {# 3. Particellas Individuales con Selección Múltiple (.ZIP) #}
             {% if descargas_grupos.has_particellas %}
             <form action="{{ url_for('descargar_partituras_zip', slug=obra.slug) }}" method="post" id="particellas-zip-form" class="dl-subgroup dl-particellas-box">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="dl-particellas-header">
                     <div>
                         <div class="dl-subgroup-title dl-heading-inline" style="margin-bottom: 2px;">{{ dl_svg('score', 15) }} <span>Particellas por Voz e Instrumento</span></div>
@@ -1932,6 +1952,7 @@
         <div class="comentarios-seccion">
             <h4>Comentarios</h4>
             <form action="{{ url_for('add_comment', comp_id=obra.id) }}" method="post" class="comentario-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="text" name="website" style="display:none" tabindex="-1" autocomplete="off">
                 {% for k, v in url_params.items() %}
                     <input type="hidden" name="{{ k }}" value="{{ v }}">
@@ -1948,6 +1969,7 @@
 
                             {% if session.logged_in %}
                                 <form method="post" action="{{ url_for('delete_comment', comment_id=comentario.id) }}" onsubmit="return confirm('¿Estás seguro de que quieres borrar este comentario?');">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                     <button type="submit" class="btn-borrar-comentario">Borrar</button>
                                 </form>
                             {% endif %}

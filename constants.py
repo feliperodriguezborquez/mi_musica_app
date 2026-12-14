@@ -2,6 +2,7 @@
 Constantes globales de la aplicación: Taxonomía litúrgica, libros bíblicos y flags de features.
 """
 
+import os
 import re
 from unidecode import unidecode
 
@@ -12,7 +13,7 @@ FEATURES = {
     'floating_player':          True,   # Reproductor flotante estilo Spotify
     'category_pills':           True,   # Pestañas Todas/Composiciones/Arreglos
     'ideas_admin':              True,   # Tablero Kanban para gestión de ideas
-    'cantamus':                 True,   # Herramienta de optimización y mezcla para Cantamus
+    'cantamus':                 os.environ.get('ENABLE_CANTAMUS', '0') == '1',  # Solo local si ENABLE_CANTAMUS=1 (apagado en Render)
     'formacion_liturgica':      False,  # Sección de Formación Litúrgica
     # Mejoras de UI / UX conmutables (poner en False para desactivar cualquiera)
     'resource_badges_in_cards': True,   # Chips discretos de recursos (Partitura, PDF, Video, Año) en tarjetas

@@ -1,3 +1,54 @@
+/* --- Tipografías Locales Auto-hospedadas (Cero peticiones a Google Fonts) --- */
+@font-face {
+    font-family: 'EB Garamond';
+    src: url('/static/fonts/EBGaramond-400.ttf') format('truetype');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'EB Garamond';
+    src: url('/static/fonts/EBGaramond-400-Italic.ttf') format('truetype');
+    font-weight: 400 600;
+    font-style: italic;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'EB Garamond';
+    src: url('/static/fonts/EBGaramond-600.ttf') format('truetype');
+    font-weight: 500 600;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'EB Garamond';
+    src: url('/static/fonts/EBGaramond-700.ttf') format('truetype');
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Inter';
+    src: url('/static/fonts/Inter-400.ttf') format('truetype');
+    font-weight: 300 400;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Inter';
+    src: url('/static/fonts/Inter-600.ttf') format('truetype');
+    font-weight: 500 600;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Inter';
+    src: url('/static/fonts/Inter-700.ttf') format('truetype');
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+}
+
 /* --- Paleta de Colores Premium --- */
 :root {
     --color-principal: #946b23; /* Dorado litúrgico (oro viejo) */
@@ -5549,13 +5600,19 @@ nav ul {
 [data-theme="dark"] .hdr-theme-sun { display: inline; }
 [data-theme="dark"] .hdr-theme-moon { display: none; }
 
-nav ul li > a.header-auth-link {
+nav ul li > a.header-auth-link,
+nav ul li button.header-auth-link {
     background: transparent;
     border: 1px solid rgba(255, 255, 255, 0.38);
     font-size: 0.84rem;
     padding: 6px 14px;
+    font-family: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    line-height: inherit;
 }
-[data-theme="dark"] nav ul li > a.header-auth-link {
+[data-theme="dark"] nav ul li > a.header-auth-link,
+[data-theme="dark"] nav ul li button.header-auth-link {
     border-color: rgba(204, 164, 45, 0.42);
 }
 nav ul li > a.header-admin-pill {
@@ -6882,13 +6939,15 @@ nav ul li > a.nav-active,
     border-color: var(--color-principal) !important;
     background: var(--color-tag-bg) !important;
 }
-nav ul li > a.header-auth-link {
+nav ul li > a.header-auth-link,
+nav ul li button.header-auth-link {
     border: 1px solid var(--color-borde) !important;
     color: var(--color-texto) !important;
     background: var(--color-blanco) !important;
     border-radius: 9px !important;
 }
-nav ul li > a.header-auth-link:hover {
+nav ul li > a.header-auth-link:hover,
+nav ul li button.header-auth-link:hover {
     border-color: var(--color-principal) !important;
     color: var(--color-tag-texto) !important;
 }
@@ -8288,7 +8347,8 @@ main,
         padding: 4px 9px !important;
         font-size: 0.82rem !important;
     }
-    body > header nav ul li > a.header-auth-link {
+    body > header nav ul li > a.header-auth-link,
+    body > header nav ul li button.header-auth-link {
         padding: 4px 10px !important;
         font-size: 0.78rem !important;
     }

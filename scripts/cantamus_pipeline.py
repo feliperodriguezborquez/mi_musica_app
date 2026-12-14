@@ -39,14 +39,36 @@ MUSESCORE_EXECUTABLES = [
 
 CLOUD_SCORES_DIR = Path.home() / "AppData" / "Local" / "MuseScore" / "MuseScore4" / "cloud_scores"
 
-KNOWN_SCORE_DIRS = [
-    CLOUD_SCORES_DIR,
-    Path.home() / "OneDrive" / "Documentos" / "MuseScore4" / "Cloud Scores",
-    Path.home() / "OneDrive - uc.cl" / "Yo" / "Universidad" / "Pastoral" / "Coro Misión País",
-    Path.home() / "OneDrive" / "Documents" / "MuseScore4" / "Scores",
-    Path.home() / "Documents" / "MuseScore4" / "Scores",
-    Path.home() / "Downloads",
-]
+def _discover_score_dirs():
+    """Construye la lista de carpetas de partituras sin exponer rutas personales fijas en el repositorio."""
+    dirs = [
+        CLOUD_SCORES_DIR,
+        Path.home() / "Documents" / "MuseScore4" / "Scores",
+        Path.home() / "Downloads",
+    ]
+    # Detectar carpetas estándar de MuseScore dentro de cualquier directorio OneDrive local
+    try:
+        for od in Path.home().glob("OneDrive*"):
+            if od.is_dir():
+                for rel in (
+                    Path("Documentos") / "MuseScore4" / "Cloud Scores",
+                    Path("Documents") / "MuseScore4" / "Scores",
+                ):
+                    cand = od / rel
+                    if cand.exists():
+                        dirs.append(cand)
+    except Exception:
+        pass
+    # Directorios adicionales opcionales vía variable de entorno EXTRA_SCORE_DIRS (separados por ';')
+    extra_raw = os.environ.get("EXTRA_SCORE_DIRS", "")
+    for part in extra_raw.split(";"):
+        part = part.strip()
+        if part:
+            dirs.append(Path(part))
+    return dirs
+
+
+KNOWN_SCORE_DIRS = _discover_score_dirs()
 
 
 def find_musescore_bin():

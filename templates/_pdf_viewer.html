@@ -196,10 +196,10 @@
                 loader.then(() => {
                     if (typeof pdfjsLib === 'undefined') return;
                     try {
-                        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+                        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
                     } catch(e){}
 
-                    pdfjsLib.getDocument(url).promise.then(doc => {
+                    pdfjsLib.getDocument({ url: url, isEvalSupported: false }).promise.then(doc => {
                         pdfDoc = doc;
                         const totEl = container.querySelector('.pdf-total-pages');
                         if (totEl) totEl.textContent = doc.numPages;

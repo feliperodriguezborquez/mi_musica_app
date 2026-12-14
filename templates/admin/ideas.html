@@ -6,6 +6,7 @@
     <div class="ideas-header">
         <h2>💡 Ideas de Canciones</h2>
         <form action="{{ url_for('admin_ideas_add') }}" method="post" class="ideas-add-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="text" name="titulo" placeholder="Nueva idea o salmo…" required class="ideas-input">
             <input type="text" name="notas" placeholder="Notas, tonalidad o cita (opcional)" class="ideas-input ideas-input-notes">
             <button type="submit" class="ideas-add-btn">+ Agregar</button>
@@ -23,6 +24,7 @@
                 <details class="kanban-edit-details">
                     <summary class="kanban-edit-summary">✏️ Editar texto</summary>
                     <form action="{{ url_for('admin_ideas_update', idea_id=idea.id) }}" method="post" class="kanban-inline-edit-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <input type="text" name="titulo" value="{{ idea.titulo }}" required class="ideas-input">
                         <input type="text" name="notas" value="{{ idea.notas or '' }}" placeholder="Notas…" class="ideas-input">
                         <button type="submit" class="kanban-btn kanban-btn-up">Guardar</button>
@@ -30,10 +32,12 @@
                 </details>
                 <div class="kanban-card-actions">
                     <form action="{{ url_for('admin_ideas_update', idea_id=idea.id) }}" method="post" style="display:inline">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <input type="hidden" name="estado" value="mitad">
                         <button type="submit" class="kanban-btn kanban-btn-up" title="Mover a En progreso">→ A la mitad</button>
                     </form>
                     <form action="{{ url_for('admin_ideas_delete', idea_id=idea.id) }}" method="post" style="display:inline" onsubmit="return confirm('¿Eliminar esta idea?')">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <button type="submit" class="kanban-btn kanban-btn-del" title="Eliminar">🗑</button>
                     </form>
                 </div>
@@ -53,6 +57,7 @@
                 <details class="kanban-edit-details">
                     <summary class="kanban-edit-summary">✏️ Editar texto</summary>
                     <form action="{{ url_for('admin_ideas_update', idea_id=idea.id) }}" method="post" class="kanban-inline-edit-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <input type="text" name="titulo" value="{{ idea.titulo }}" required class="ideas-input">
                         <input type="text" name="notas" value="{{ idea.notas or '' }}" placeholder="Notas…" class="ideas-input">
                         <button type="submit" class="kanban-btn kanban-btn-up">Guardar</button>
@@ -60,10 +65,12 @@
                 </details>
                 <div class="kanban-card-actions">
                     <form action="{{ url_for('admin_ideas_update', idea_id=idea.id) }}" method="post" style="display:inline">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <input type="hidden" name="estado" value="idea">
                         <button type="submit" class="kanban-btn" title="Volver a Ideas">← Volver</button>
                     </form>
                     <form action="{{ url_for('admin_ideas_update', idea_id=idea.id) }}" method="post" class="kanban-promote-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <input type="hidden" name="estado" value="lista">
                         <select name="cancion_id" class="kanban-select">
                             <option value="">— Vincular con canción (opcional) —</option>
@@ -74,6 +81,7 @@
                         <button type="submit" class="kanban-btn kanban-btn-up">→ Lista ✓</button>
                     </form>
                     <form action="{{ url_for('admin_ideas_delete', idea_id=idea.id) }}" method="post" style="display:inline" onsubmit="return confirm('¿Eliminar esta idea?')">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <button type="submit" class="kanban-btn kanban-btn-del" title="Eliminar">🗑</button>
                     </form>
                 </div>
@@ -99,6 +107,7 @@
                 <details class="kanban-edit-details">
                     <summary class="kanban-edit-summary">✏️ Editar texto</summary>
                     <form action="{{ url_for('admin_ideas_update', idea_id=idea.id) }}" method="post" class="kanban-inline-edit-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <input type="text" name="titulo" value="{{ idea.titulo }}" required class="ideas-input">
                         <input type="text" name="notas" value="{{ idea.notas or '' }}" placeholder="Notas…" class="ideas-input">
                         <button type="submit" class="kanban-btn kanban-btn-up">Guardar</button>
@@ -106,10 +115,12 @@
                 </details>
                 <div class="kanban-card-actions">
                     <form action="{{ url_for('admin_ideas_update', idea_id=idea.id) }}" method="post" style="display:inline">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <input type="hidden" name="estado" value="mitad">
                         <button type="submit" class="kanban-btn" title="Volver a En progreso">← Reabrir</button>
                     </form>
                     <form action="{{ url_for('admin_ideas_update', idea_id=idea.id) }}" method="post" class="kanban-promote-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <input type="hidden" name="estado" value="lista">
                         <select name="cancion_id" class="kanban-select">
                             <option value="">— Sin vincular —</option>
@@ -120,6 +131,7 @@
                         <button type="submit" class="kanban-btn">Vincular</button>
                     </form>
                     <form action="{{ url_for('admin_ideas_delete', idea_id=idea.id) }}" method="post" style="display:inline" onsubmit="return confirm('¿Eliminar?')">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <button type="submit" class="kanban-btn kanban-btn-del" title="Eliminar">🗑</button>
                     </form>
                 </div>

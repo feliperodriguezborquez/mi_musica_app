@@ -360,7 +360,11 @@
 
         selectedIdx = 0;
         if (filteredItems.length === 0) {
-            cmdkResults.innerHTML = `<div class="lit-cmdk-empty">No se encontraron resultados para "${query}"</div>`;
+            const emptyDiv = document.createElement('div');
+            emptyDiv.className = 'lit-cmdk-empty';
+            emptyDiv.textContent = `No se encontraron resultados para "${query}"`;
+            cmdkResults.innerHTML = '';
+            cmdkResults.appendChild(emptyDiv);
             return;
         }
 

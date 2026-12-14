@@ -5,6 +5,7 @@
     <h2 style="text-align: center;">Iniciar Sesión de Administrador</h2>
 
     <form method="post" class="login-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="next" value="{{ next_url or '' }}">
         <label for="password">Contraseña:</label>
         <input type="password" id="password" name="password" autofocus required>

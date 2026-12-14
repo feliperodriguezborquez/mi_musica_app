@@ -121,7 +121,7 @@ Para que la obra quede completa en el portafolio y visor interactivo:
    .\.venv\Scripts\python.exe scripts\extract_lyrics.py "static/media/Santo.musicxml" --part auto --apply <ID_CANCION>
    ```
 4. **Registrar o Actualizar en `data.json`:**
-   - Una vez subido el video a YouTube, añade el iframe o embed en `youtube_video_embed` (ej. `<iframe width="560" height="315" src="https://www.youtube.com/embed/VIDEO_ID" ...></iframe>`).
+   - Una vez subido el video a YouTube, añade el iframe o embed en `youtube_video_embed` (ej. `<iframe width="560" height="315" src="https://www.youtube-nocookie.com/embed/VIDEO_ID" ...></iframe>`).
 5. **Sincronizar Base de Datos:**
    ```powershell
    .\.venv\Scripts\python.exe sincronizar_canciones.py

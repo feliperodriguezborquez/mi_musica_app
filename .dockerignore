@@ -26,3 +26,8 @@ instance
 .env
 docs
 tests
+GEMINI.md
+PIPELINE_PRODUCCION.md
+*.bat
+logo_opciones.html
+scripts/legacy_migrations
