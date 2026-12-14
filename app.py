@@ -129,20 +129,32 @@ def song_watermark_path_filter(obra):
 
 
 _BUILD_DATE_CACHE = None
+_CSS_VERSION_CACHE = None
 
 
 @app.context_processor
 def inject_globals():
-    """Inyecta la fecha de compilación (cacheada en RAM), día litúrgico de hoy y feature flags."""
-    global _BUILD_DATE_CACHE
+    """Inyecta la fecha de compilación (cacheada en RAM), versión de CSS, día litúrgico de hoy y feature flags."""
+    global _BUILD_DATE_CACHE, _CSS_VERSION_CACHE
     if _BUILD_DATE_CACHE is None:
         try:
             build_path = Path(__file__).resolve().parent / 'build_date.txt'
             _BUILD_DATE_CACHE = build_path.read_text(encoding='utf-8').strip()
         except Exception:
             _BUILD_DATE_CACHE = "Desconocida"
+    if _CSS_VERSION_CACHE is None:
+        try:
+            css_stat = (Path(__file__).resolve().parent / 'static' / 'style.css').stat()
+            _CSS_VERSION_CACHE = f"{int(css_stat.st_mtime)}-{css_stat.st_size}"
+        except Exception:
+            _CSS_VERSION_CACHE = "1"
     liturgia_hoy = get_liturgical_day() if FEATURES.get('calendario_liturgico', True) else None
-    return dict(last_update=_BUILD_DATE_CACHE, FEATURES=FEATURES, liturgia_hoy=liturgia_hoy)
+    return dict(
+        last_update=_BUILD_DATE_CACHE,
+        css_version=_CSS_VERSION_CACHE,
+        FEATURES=FEATURES,
+        liturgia_hoy=liturgia_hoy,
+    )
 
 
 @app.after_request

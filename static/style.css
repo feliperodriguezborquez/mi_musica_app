@@ -7900,28 +7900,19 @@ footer {
    E ÍCONOS MONOCROMO/DORADO EN FICHA DE OBRA
    ============================================================ */
 :root {
-    --wm-hero-filter: brightness(1.06) saturate(1.48) contrast(1.08);
+    --wm-hero-filter: brightness(1.06) saturate(1.42) contrast(1.02);
     --wm-hero-opacity: 0.54;
-    --wm-seal-filter: brightness(1.02) saturate(1.50) contrast(1.08);
-    --wm-seal-opacity: 0.94;
+    --wm-seal-filter: brightness(1.05) saturate(1.26) contrast(0.96);
+    --wm-seal-opacity: 0.86;
 }
 [data-theme="dark"] {
-    --wm-hero-filter: brightness(2.10) saturate(1.24) contrast(1.06);
+    --wm-hero-filter: brightness(2.08) saturate(1.22) contrast(1.04);
     --wm-hero-opacity: 0.48;
-    --wm-seal-filter: brightness(2.12) saturate(1.26) contrast(1.06);
-    --wm-seal-opacity: 0.92;
+    --wm-seal-filter: brightness(2.06) saturate(1.18) contrast(1.00);
+    --wm-seal-opacity: 0.88;
 }
 
-/* Detalles secundarios en Olivo eclesial (nítido en claro y luminoso en negro puro) */
-.song-number {
-    color: var(--color-tag-texto);
-}
-.ui-polished .categoria-tag,
-.categoria-tag {
-    color: var(--color-olivo) !important;
-    background: var(--color-olivo-bg) !important;
-    border-color: var(--color-olivo-borde) !important;
-}
+/* Detalles secundarios en Olivo eclesial (línea del header, pestaña activa, Ficha y menú lateral) */
 .obra-ficha-tag {
     color: var(--color-olivo);
     background: var(--color-olivo-bg);
@@ -8008,16 +7999,31 @@ header::after {
     min-width: 0;
     flex: 1 1 auto;
 }
+.tarjeta-left-group .info-tarjeta {
+    min-width: 0;
+}
+.tarjeta-left-group .song-title-with-number {
+    gap: 6px !important;
+}
+.tarjeta-left-group .song-number {
+    min-width: 0 !important;
+    width: auto !important;
+    color: var(--color-tag-texto);
+    font-size: 0.94em;
+}
+.tarjeta-left-group .info-tarjeta p {
+    padding-left: 0 !important;
+}
 .song-card-seal {
-    width: 46px;
-    height: 46px;
+    width: 52px;
+    height: 52px;
     border-radius: 10px;
     background: var(--color-fondo-secundario);
     border: 1px solid var(--color-borde);
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 5px;
+    padding: 3px;
     flex-shrink: 0;
     overflow: hidden;
     transition: border-color 0.2s ease, background-color 0.2s ease;
@@ -8052,9 +8058,9 @@ header::after {
         gap: 12px;
     }
     .song-card-seal {
-        width: 40px;
-        height: 40px;
-        padding: 4px;
+        width: 44px;
+        height: 44px;
+        padding: 3px;
         border-radius: 9px;
     }
 }
