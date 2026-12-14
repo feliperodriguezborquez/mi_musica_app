@@ -223,7 +223,7 @@ def _pick_watermark_kind(tags: Sequence[str], titulo: str = "") -> str:
     t_norm = _norm_str(titulo or "")
     joined = _norm_str(" ".join(list(tags or []) + [titulo or ""]))
 
-    # 1. Emparejamientos específicos por título / motivo poético de la obra
+    # 1. Grabados propios (dueño original de cada archivo en static/og_watermarks/)
     if "virgen del carmen" in t_norm:
         return "virgen_carmen"
     if "san francisco javier" in t_norm:
@@ -256,24 +256,48 @@ def _pick_watermark_kind(tags: Sequence[str], titulo: str = "") -> str:
         return "el_tesoro"
     if t_norm == "santo" or "sanctus" in joined:
         return "santo_angeles"
-    if any(k in t_norm for k in ("cordero", "oveja", "buen pastor")):
+    if "cordero nortino" in t_norm:
         return "cordero_nortino"
-    if any(k in t_norm for k in ("profundis", "miserere", "eripe")):
+    if "profundis" in t_norm:
         return "de_profundis"
+    if "rosa mistica" in t_norm:
+        return "rosa_mistica"
+    if "bienvenido seas" in t_norm:
+        return "pentecostes_paloma"
 
-    # 2. Emparejamientos por tema litúrgico general
+    # 2. Préstamos temporales de grabados existentes (pendientes de grabado propio en Tandas 2–3)
+    if "palabra de dios crucificada" in t_norm:
+        return "ojos_muertos"           # temporal: rostro de Cristo coronado de espinas
+    if "tu me llamaste" in t_norm or "quedate con nosotros" in t_norm:
+        return "estate_senor"           # temporal: camino siguiendo a Jesús
+    if "senor, ten piedad" in t_norm or "senor ten piedad" in t_norm or t_norm == "kyrie":
+        return "al_santisimo_visita"    # temporal: oración humilde ante el altar
+    if "esau y jacob" in t_norm:
+        return "de_profundis"           # temporal: súplica a Dios ("líbrame de la mano de mi hermano")
+    if "emprenda la esperanza" in t_norm or "ven senor jesus" in t_norm:
+        return "santo_angeles"          # temporal: coros / ejércitos celestiales
+    if "octavas de pascua" in t_norm or "virgenes santas" in t_norm:
+        return "ya_no_temo"             # temporal: encuentro con Cristo Resucitado / luz en la noche
+    if "secuencia de pascua" in t_norm or any(k in t_norm for k in ("oveja", "buen pastor")):
+        return "cordero_nortino"        # temporal: Cordero Pascual / pastor
+    if "luz de navidad" in t_norm:
+        return "hoy_nos_ha_nacido"      # temporal: Niño Jesús en el pesebre estrellado (hasta refinar Luz de Navidad)
+    if any(k in t_norm for k in ("miserere", "eripe")):
+        return "de_profundis"           # temporal: familia de Salmos Penitenciales
+
+    # 3. Fallback por tema litúrgico general
     if any(k in joined for k in ("virgen", "maria", "rosa mistica", "carmen", "doncella", "salve", "magnificat")):
         return "rosa_mistica"
     if any(k in joined for k in ("espiritu santo", "pentecostes", "paraclito")):
         return "pentecostes_paloma"
-    if any(k in joined for k in ("adoracion", "eucarist", "santisimo", "sagrario", "cristo en todas", "estate senor")):
+    if any(k in joined for k in ("adoracion", "eucarist", "santisimo", "sagrario")):
         return "al_santisimo"
     if any(k in joined for k in ("navidad", "natividad", "belen", "adviento")):
-        return "bethlehem_star"
+        return "hoy_nos_ha_nacido"
     if any(k in joined for k in ("cuaresma", "semana santa", "penitencial", "pasion")):
         return "de_profundis"
     if any(k in joined for k in ("pascua", "resurreccion", "ascension", "aleluya")):
-        return "paschal_radiance"
+        return "ya_no_temo"
     return "gregorian_ribbon"
 
 
