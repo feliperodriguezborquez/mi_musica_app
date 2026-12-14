@@ -35,3 +35,4 @@ El flujo completo de exportación y producción está documentado detalladamente
    - Audio final: `static/media/<Titulo>.mp3`
    - Sincronización de letras: `scripts/extract_lyrics.py "static/media/<Titulo>.musicxml" --part auto --apply <ID>`
    - Incrustación YouTube: guardar `<iframe>` en `data.json` y sincronizar DB: `.\.venv\Scripts\python.exe sincronizar_canciones.py`
+   - **Descripciones (`descripcion` en `data.json`)**: breves, sencillas y distintivas sobre el sentido espiritual/litúrgico de la obra; **nunca** incluir criterios musicales/instrumentales explícitos (ej. "incluye arreglos para órgano y cuerdas") ni textos genéricos vacíos ("participante en el Concurso...", "Himno de la Liturgia de las Horas." a secas).
