@@ -20,8 +20,12 @@ from PIL import Image, ImageDraw, ImageFont
 # ============================================================
 # UTILIDADES DE FUENTES Y GEOMETRÍA BÉZIER
 # ============================================================
+_FONTS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static", "fonts")
+
+
 def _find_font_path(candidates: List[str]) -> Optional[str]:
     search_dirs = [
+        _FONTS_DIR,
         r"C:\Windows\Fonts",
         "/usr/share/fonts/truetype/dejavu",
         "/usr/share/fonts/truetype/liberation",
@@ -40,11 +44,12 @@ def _find_font_path(candidates: List[str]) -> Optional[str]:
 @functools.lru_cache(maxsize=48)
 def _load_font(kind: str, size: int) -> ImageFont.FreeTypeFont:
     font_candidates = {
-        "serif_bold": ["georgiab.ttf", "timesbd.ttf", "DejaVuSerif-Bold.ttf", "LiberationSerif-Bold.ttf"],
-        "serif_italic": ["georgiai.ttf", "timesi.ttf", "DejaVuSerif-Italic.ttf", "LiberationSerif-Italic.ttf"],
-        "serif": ["georgia.ttf", "times.ttf", "DejaVuSerif.ttf", "LiberationSerif-Regular.ttf"],
-        "sans_bold": ["segoeuib.ttf", "arialbd.ttf", "DejaVuSans-Bold.ttf", "LiberationSans-Bold.ttf"],
-        "sans": ["segoeui.ttf", "arial.ttf", "DejaVuSans.ttf", "LiberationSans-Regular.ttf"],
+        "serif_bold": ["EBGaramond-700.ttf", "EBGaramond-600.ttf", "georgiab.ttf", "DejaVuSerif-Bold.ttf"],
+        "serif_semibold": ["EBGaramond-600.ttf", "EBGaramond-700.ttf", "georgiab.ttf", "DejaVuSerif-Bold.ttf"],
+        "serif_italic": ["EBGaramond-400-Italic.ttf", "georgiai.ttf", "DejaVuSerif-Italic.ttf"],
+        "serif": ["EBGaramond-400.ttf", "georgia.ttf", "DejaVuSerif.ttf"],
+        "sans_bold": ["Inter-600.ttf", "Inter-700.ttf", "segoeuib.ttf", "arialbd.ttf", "DejaVuSans-Bold.ttf"],
+        "sans": ["Inter-400.ttf", "segoeui.ttf", "arial.ttf", "DejaVuSans.ttf"],
     }
     path = _find_font_path(font_candidates.get(kind, font_candidates["sans"]))
     if path:
@@ -260,7 +265,14 @@ def get_song_watermark_filename(obra) -> str:
     return "og_watermarks/gregorian_ribbon.png"
 
 
-def _draw_thematic_watermark(overlay: Image.Image, kind: str, cx: float, cy: float, size: float) -> None:
+def _draw_thematic_watermark(
+    overlay: Image.Image,
+    kind: str,
+    cx: float,
+    cy: float,
+    size: float,
+    alpha_scale: float = 0.36,
+) -> None:
     """Dibuja una marca de agua litúrgica suave y flotante (grabado PNG transparente si existe, o fallback vectorial)."""
     wm_img = _load_watermark_png(kind)
     if wm_img is not None:
@@ -271,9 +283,9 @@ def _draw_thematic_watermark(overlay: Image.Image, kind: str, cx: float, cy: flo
         nh = max(1, int(round(wm_img.height * scale)))
         resized = wm_img.resize((nw, nh), Image.Resampling.LANCZOS)
 
-        # Ajustar opacidad uniforme (~36%) para que luzca delicada en grande y nítida en burbuja de WhatsApp
+        # Ajustar opacidad uniforme para lucir delicada en grande y nítida en miniatura de WhatsApp
         r_ch, g_ch, b_ch, a_ch = resized.split()
-        a_soft = a_ch.point(lambda v: int(v * 0.36))
+        a_soft = a_ch.point(lambda v: min(255, int(v * alpha_scale)))
         tinted = Image.merge("RGBA", (r_ch, g_ch, b_ch, a_soft))
 
         px = int(round(cx - nw / 2.0))
@@ -655,7 +667,7 @@ def _format_playlist_label(tags: Sequence[str]) -> str:
 
 
 # ============================================================
-# RENDER PRINCIPAL (SUPERSAMPLED 2X -> 1200x630 PNG)
+# RENDER PRINCIPAL (SUPERSAMPLED 2X -> 800x800 PNG 1:1 PARA WHATSAPP)
 # ============================================================
 @functools.lru_cache(maxsize=96)
 def render_song_og_png(
@@ -673,59 +685,97 @@ def render_song_og_png(
     watermark_kind: str = "gregorian_ribbon",
 ) -> bytes:
     """
-    Renderiza en memoria la tarjeta PNG 1200x630 (supersampled 2x) con estética H1:
-    - Cabecera limpia: logo L2 + 'MIS CANCIONES' (sin nombre duplicado).
-    - Bloque central izquierdo: Título grande, filete dorado, descripción y créditos apilados.
-    - Derecha: marca de agua litúrgica flotante (sin círculo exterior, bien dentro del marco).
-    - Franja inferior: recursos con íconos a la izquierda, lista litúrgica a la derecha.
+    Renderiza en memoria la tarjeta PNG cuadrada 800x800 (supersampled 2x) optimizada para WhatsApp (1:1):
+    - Estética editorial cálida en pergamino con esquinas suaves (menos puntiaguda).
+    - Tipografía idéntica al sitio: EB Garamond (título y descripción cursiva) + Inter (créditos y píldoras).
+    - Cabecera: Logo L2 (Pan de Oro) + 'MIS CANCIONES'.
+    - Bloque superior: Título protagonista a todo ancho + descripción cursiva (sin rayita bajo el título).
+    - Bloque medio: Créditos apilados (etiquetas en Olivo cálido) a la izquierda + grabado flotante dorado a la derecha.
+    - Franja inferior: filete sutil Olivo, recursos a la izquierda y lista litúrgica en Olivo cálido a la derecha.
     """
-    S = 2  # Supersampling 2x para antialiasing perfecto
-    W, H = 1200 * S, 630 * S
+    S = 2  # Supersampling 2x (1600x1600 -> 800x800 LANCZOS)
+    W, H = 800 * S, 800 * S
     base = _make_parchment_canvas(W, H).convert("RGBA")
     overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay, "RGBA")
 
-    # 1. Filete fino único de marco editorial (sin apariencia de diploma)
+    # Paleta armonizada con la web: Pan de Oro Vivo + Olivo cálido (cero tinte azulado)
+    GOLD_BRAND = (164, 124, 28)
+    GOLD_BORDER = (204, 178, 118)
+    OLIVE = (60, 89, 51)          # #3c5933 — verde hoja de olivo cálido
+    OLIVE_BG = (236, 241, 232)    # fondo suave cálido
+    OLIVE_BORDER = (166, 184, 155)
+    INK = (30, 28, 25)
+    MUTED = (88, 82, 73)
+
+    # 1. Marco editorial muy suave con esquinas amplias redondeadas (menos rígido/puntiagudo)
     draw.rounded_rectangle(
-        [26 * S, 26 * S, (1200 - 26) * S, (630 - 26) * S],
-        radius=18 * S,
-        outline=(200, 174, 112, 130),
-        width=2 * S,
+        [24 * S, 24 * S, (800 - 24) * S, (800 - 24) * S],
+        radius=36 * S,
+        outline=(*GOLD_BORDER, 120),
+        width=int(round(1.6 * S)),
     )
 
-    # 2. Marca de agua temática flotante a la derecha (contenida con holgura dentro de los bordes)
-    # Centro en x=955, y=268, diámetro ~270 -> ocupa x=[820..1090], y=[133..403] (lejos de bordes 26..1174 y divider 482)
-    _draw_thematic_watermark(overlay, watermark_kind, cx=955 * S, cy=268 * S, size=272 * S)
+    pad_x = 60 * S
+    right_x = (800 - 60) * S
+    full_w = right_x - pad_x
 
-    pad_x = 74 * S
-    right_x = (1200 - 74) * S
+    # 2. Cabecera minimal: Logo L2 + 'MIS CANCIONES'
+    _draw_logo_l2(overlay, x=pad_x, y=52 * S, size=54 * S, color_rgb=GOLD_BRAND)
+    font_brand = _load_font("sans_bold", 19 * S)
+    tx = pad_x + 66 * S
+    ty_brand = 67 * S
+    for ch in "MIS CANCIONES":
+        draw.text((tx, ty_brand), ch, font=font_brand, fill=(*GOLD_BRAND, 255))
+        tb = draw.textbbox((0, 0), ch, font=font_brand)
+        tx += (tb[2] - tb[0]) + (3.2 * S if ch != " " else 6.0 * S)
 
-    # 3. Cabecera minimal: Logo L2 + 'MIS CANCIONES' (sin repetir Felipe Rodríguez arriba)
-    _draw_logo_l2(overlay, x=pad_x, y=58 * S, size=62 * S, color_rgb=(153, 114, 18))
-    font_brand = _load_font("sans_bold", 21 * S)
-    draw.text((pad_x + 76 * S, 77 * S), "M I S   C A N C I O N E S", font=font_brand, fill=(140, 103, 16, 255))
-
-    # 4. Bloque central izquierdo (columna despejada de la marca de agua: max_w = 700 px)
-    text_col_w = 700 * S
-    title_sz = 76 if len(titulo) <= 18 else (64 if len(titulo) <= 28 else (54 if len(titulo) <= 42 else 46))
+    # 3. Bloque superior a todo ancho: Título (EB Garamond Bold) + Descripción (EB Garamond Italic)
+    title_sz = 78 if len(titulo) <= 15 else (66 if len(titulo) <= 24 else (56 if len(titulo) <= 36 else 48))
     font_title = _load_font("serif_bold", title_sz * S)
-    title_lines = _wrap_text(draw, titulo, font_title, text_col_w, max_lines=2)
-    # Evitar partir títulos con paréntesis en medio (ej. "De Profundis (Salmo 129)" -> "De Profundis" / "(Salmo 129)")
+    title_lines = _wrap_text(draw, titulo, font_title, full_w, max_lines=2)
     if len(title_lines) == 2 and "(" in titulo and not title_lines[1].startswith("("):
         pre, paren = titulo.split("(", 1)
         pre, post = pre.strip(), "(" + paren.strip()
-        if pre and draw.textbbox((0, 0), pre, font=font_title)[2] <= text_col_w and draw.textbbox((0, 0), post, font=font_title)[2] <= text_col_w:
+        if pre and draw.textbbox((0, 0), pre, font=font_title)[2] <= full_w and draw.textbbox((0, 0), post, font=font_title)[2] <= full_w:
             title_lines = [pre, post]
-    title_line_h = int(title_sz * 1.15 * S)
+    title_line_h = int(title_sz * 1.08 * S)
 
-    font_desc = _load_font("serif_italic", 23 * S)
-    desc_lines = _wrap_text(draw, descripcion, font_desc, text_col_w, max_lines=2) if descripcion else []
-    desc_line_h = 31 * S
+    y_cur = 142 * S
+    for ln in title_lines:
+        draw.text((pad_x, y_cur), ln, font=font_title, fill=(*INK, 255))
+        y_cur += title_line_h
 
-    # Créditos apilados (uno debajo del otro)
+    # Sin rayita bajo el título: respiración editorial directa hacia la descripción cursiva
+    font_desc = _load_font("serif_italic", 27 * S)
+    desc_lines = _wrap_text(draw, descripcion, font_desc, full_w, max_lines=3) if descripcion else []
+    desc_line_h = 35 * S
+    if desc_lines:
+        y_cur += 14 * S
+        for ln in desc_lines:
+            draw.text((pad_x, y_cur), ln, font=font_desc, fill=(*MUTED, 255))
+            y_cur += desc_line_h
+
+    # 4. Bloque medio-inferior: Créditos apilados a la izquierda + Grabado dorado grande a la derecha
+    div_y = 640 * S
+    zone_top = max(y_cur + 24 * S, 332 * S)
+    zone_bot = div_y - 20 * S
+    zone_mid_y = (zone_top + zone_bot) / 2.0
+
+    # Grabado flotante a la derecha (nítido incluso al reducirse en burbuja de WhatsApp)
+    wm_size = min(286 * S, max(210 * S, (zone_bot - zone_top) * 0.96))
+    _draw_thematic_watermark(
+        overlay,
+        watermark_kind,
+        cx=572 * S,
+        cy=zone_mid_y,
+        size=wm_size,
+        alpha_scale=0.58,
+    )
+
+    # Créditos a la izquierda (etiquetas en Olivo cálido, valores en carbón)
     credit_rows: List[Tuple[str, str]] = list(credits_tuple)
     if not credit_rows and autor_linea:
-        # Compatibilidad si algún caller pasa solo autor_linea
         for seg in autor_linea.split("·"):
             seg = seg.strip()
             if not seg:
@@ -737,69 +787,52 @@ def render_song_og_png(
                 credit_rows.append(("", seg))
     credit_rows = credit_rows[:3]
 
-    font_cred_k = _load_font("sans_bold", 21 * S)
+    font_cred_k = _load_font("sans_bold", 19 * S)
     font_cred_v = _load_font("sans", 21 * S)
-    cred_line_h = 30 * S
+    left_col_w = 335 * S
 
-    # Altura total del bloque central para centrado óptico entre cabecera (y=136) y divisoria inferior (y=482)
-    total_h = len(title_lines) * title_line_h + 16 * S + 5 * S
-    if desc_lines:
-        total_h += 18 * S + len(desc_lines) * desc_line_h
     if credit_rows:
-        total_h += 18 * S + len(credit_rows) * cred_line_h
+        block_h = len(credit_rows) * 62 * S - 14 * S
+        cy = max(zone_top + 6 * S, zone_mid_y - block_h / 2.0)
+        for k, v in credit_rows:
+            if k:
+                draw.text((pad_x, cy), f"{k}:", font=font_cred_k, fill=(*OLIVE, 245))
+                cy += 25 * S
+            val_wrapped = _wrap_text(draw, v, font_cred_v, left_col_w, max_lines=1)
+            draw.text((pad_x, cy), val_wrapped[0] if val_wrapped else v, font=font_cred_v, fill=(*INK, 235))
+            cy += 37 * S
 
-    avail_top = 138 * S
-    avail_bot = 476 * S
-    y_cur = max(avail_top, avail_top + ((avail_bot - avail_top) - total_h) // 2)
+    # 5. Franja inferior: filete sutil Olivo desvanecido + recursos (izq.) + playlist en Olivo cálido (der.)
+    # Dibujar filete Olivo fino con desvanecido elegante a los extremos
+    line_steps = 40
+    seg_w = (right_x - pad_x) / line_steps
+    for i in range(line_steps):
+        t = (i + 0.5) / line_steps
+        fade = 1.0 - max(0.0, (t - 0.65) / 0.35)
+        a_ln = int(135 * fade)
+        if a_ln > 4:
+            x0 = pad_x + i * seg_w
+            draw.line([(x0, div_y), (x0 + seg_w + 1, div_y)], fill=(*OLIVE, a_ln), width=int(round(1.6 * S)))
 
-    for ln in title_lines:
-        draw.text((pad_x, y_cur), ln, font=font_title, fill=(30, 28, 25, 255))
-        y_cur += title_line_h
+    chip_scale = S * 0.90
+    chip_h = 44 * chip_scale
+    chip_y = div_y + ((H - 24 * S - div_y) - chip_h) / 2.0 - 2 * S
+    font_chip = _load_font("sans_bold", int(17 * S))
+    chip_left_x = pad_x + 4 * S
+    chip_right_x = right_x - 4 * S
 
-    y_cur += 14 * S
-    draw.rounded_rectangle([pad_x, y_cur, pad_x + 104 * S, y_cur + 5 * S], radius=2.5 * S, fill=(179, 134, 32, 255))
-    y_cur += 22 * S
-
-    if desc_lines:
-        for ln in desc_lines:
-            draw.text((pad_x, y_cur), ln, font=font_desc, fill=(92, 84, 74, 255))
-            y_cur += desc_line_h
-        y_cur += 16 * S
-
-    for k, v in credit_rows:
-        if k:
-            k_txt = f"{k}: "
-            draw.text((pad_x, y_cur), k_txt, font=font_cred_k, fill=(124, 91, 20, 255))
-            kb = draw.textbbox((0, 0), k_txt, font=font_cred_k)
-            val_max_w = max(120 * S, text_col_w - (kb[2] - kb[0]))
-            val_wrapped = _wrap_text(draw, v, font_cred_v, val_max_w, max_lines=1)
-            draw.text((pad_x + (kb[2] - kb[0]), y_cur), val_wrapped[0] if val_wrapped else v, font=font_cred_v, fill=(68, 62, 55, 255))
-        else:
-            val_wrapped = _wrap_text(draw, v, font_cred_v, text_col_w, max_lines=1)
-            draw.text((pad_x, y_cur), val_wrapped[0] if val_wrapped else v, font=font_cred_v, fill=(68, 62, 55, 255))
-        y_cur += cred_line_h
-
-    # 5. Franja inferior: recursos con íconos a la izquierda | lista litúrgica a la derecha
-    # Centrados exactamente entre la línea divisoria (y=486) y el borde inferior (y=604),
-    # y levemente metidos hacia adentro (22 px) para que la línea los sobrepase con elegancia.
-    div_y = 486 * S
-    draw.line([(pad_x, div_y), (right_x, div_y)], fill=(218, 201, 162, 220), width=int(round(1.5 * S)))
-
-    chip_inset = 22 * S
-    chip_left_x = pad_x + chip_inset
-    chip_right_x = right_x - chip_inset
-    chip_y = 523 * S  # (486 + 604) / 2 = 545 -> 545 - 22 = 523
-    font_chip = _load_font("sans_bold", 18 * S)
-
-    # Derecha: píldora de lista litúrgica (con ícono de playlist)
+    # Derecha: píldora de lista litúrgica en Olivo cálido
     right_limit = chip_right_x
     if playlist_label:
-        pl_w = _measure_pill_width(draw, playlist_label, font_chip, S)
-        # Limitar si es muy largo
         pl_text = playlist_label
-        if pl_w > 460 * S:
-            pl_text = _wrap_text(draw, playlist_label, font_chip, int(390 * S), max_lines=1)[0]
-            pl_w = _measure_pill_width(draw, pl_text, font_chip, S)
+        # En cuadrado 1:1 priorizar una etiqueta concisa si tiene "·"
+        pl_w = _measure_pill_width(draw, pl_text, font_chip, chip_scale)
+        if pl_w > 275 * S and "·" in pl_text:
+            pl_text = pl_text.split("·", 1)[0].strip()
+            pl_w = _measure_pill_width(draw, pl_text, font_chip, chip_scale)
+        if pl_w > 290 * S:
+            pl_text = _wrap_text(draw, pl_text, font_chip, int(235 * S), max_lines=1)[0]
+            pl_w = _measure_pill_width(draw, pl_text, font_chip, chip_scale)
         pl_x = chip_right_x - pl_w
         _draw_pill_chip(
             draw,
@@ -808,13 +841,13 @@ def render_song_og_png(
             "playlist",
             pl_text,
             font_chip,
-            S,
-            fill_bg=(242, 232, 208),
-            outline_col=(208, 184, 128),
-            icon_col=(140, 103, 16),
-            text_col=(104, 75, 16),
+            chip_scale,
+            fill_bg=OLIVE_BG,
+            outline_col=OLIVE_BORDER,
+            icon_col=OLIVE,
+            text_col=OLIVE,
         )
-        right_limit = pl_x - 20 * S
+        right_limit = pl_x - 12 * S
 
     # Izquierda: recursos disponibles (audio / partitura / descarga / video)
     res_list: List[Tuple[str, str]] = list(resources_tuple)
@@ -826,7 +859,7 @@ def render_song_og_png(
 
     bx = chip_left_x
     for ik, lbl in res_list[:3]:
-        cw = _measure_pill_width(draw, lbl, font_chip, S)
+        cw = _measure_pill_width(draw, lbl, font_chip, chip_scale)
         if bx + cw > right_limit:
             break
         w_drawn = _draw_pill_chip(
@@ -836,17 +869,17 @@ def render_song_og_png(
             ik,
             lbl,
             font_chip,
-            S,
-            fill_bg=(248, 243, 230),
-            outline_col=(209, 188, 134),
-            icon_col=(153, 114, 18),
-            text_col=(94, 68, 13),
+            chip_scale,
+            fill_bg=(248, 243, 232),
+            outline_col=(208, 186, 132),
+            icon_col=GOLD_BRAND,
+            text_col=(96, 70, 14),
         )
-        bx += w_drawn + 14 * S
+        bx += w_drawn + 10 * S
 
-    # Componer y reducir con LANCZOS a 1200x630
+    # Componer y reducir con LANCZOS a 800x800
     composed = Image.alpha_composite(base, overlay).convert("RGB")
-    final_img = composed.resize((1200, 630), Image.Resampling.LANCZOS)
+    final_img = composed.resize((800, 800), Image.Resampling.LANCZOS)
 
     buf = io.BytesIO()
     final_img.save(buf, format="PNG", optimize=True)
@@ -861,7 +894,7 @@ def render_catalog_og_png(total_obras: int = 37) -> bytes:
         descripcion="Composiciones y arreglos litúrgicos con grabaciones, partituras interactivas y letras sincronizadas.",
         credits_tuple=(
             ("Autor", "Felipe Rodríguez"),
-            ("Repertorio", f"{total_obras} obras para Misa y Liturgia de las Horas"),
+            ("Repertorio", f"{total_obras} obras para Misa y Liturgia"),
         ),
         resources_tuple=(
             ("audio", "Audio MP3"),

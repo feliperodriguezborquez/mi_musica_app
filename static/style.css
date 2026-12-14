@@ -6737,9 +6737,9 @@ body.modo-atril-active .detail-waveform-card {
     --color-principal: #c49a2c;
     --color-acento: #d4aa38;
     --color-on-principal: #ffffff;
-    --color-olivo: #2c5236;
-    --color-olivo-bg: rgba(44, 82, 54, 0.10);
-    --color-olivo-borde: rgba(44, 82, 54, 0.34);
+    --color-olivo: #3c5933;
+    --color-olivo-bg: rgba(60, 89, 51, 0.10);
+    --color-olivo-borde: rgba(60, 89, 51, 0.34);
     --color-fondo: #f7f4ee;
     --color-fondo-secundario: #f1ede4;
     --color-blanco: #ffffff;
@@ -6769,9 +6769,9 @@ body.modo-atril-active .detail-waveform-card {
     --color-principal: #e2ba4f;
     --color-acento: #ecc965;
     --color-on-principal: #141416;
-    --color-olivo: #77ab84;
-    --color-olivo-bg: rgba(119, 171, 132, 0.13);
-    --color-olivo-borde: rgba(119, 171, 132, 0.36);
+    --color-olivo: #84ad77;
+    --color-olivo-bg: rgba(132, 173, 119, 0.13);
+    --color-olivo-borde: rgba(132, 173, 119, 0.36);
     --color-boton-nav: rgba(226, 186, 79, 0.12);
     --color-tag-bg: #1c1c1f;
     --color-tag-texto: #ecc965;
