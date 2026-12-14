@@ -18,6 +18,7 @@ from flask import (
     Flask, render_template, abort, request, redirect,
     url_for, session, flash, send_file, jsonify, make_response
 )
+from werkzeug.middleware.proxy_fix import ProxyFix
 from sqlalchemy import text
 
 # Cargar variables de entorno locales desde .env si existe
@@ -27,6 +28,7 @@ load_dotenv()
 # INICIALIZACIÓN Y CONFIGURACIÓN DE LA APLICACIÓN
 # ============================================================
 app = Flask(__name__)
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'dev_secret_key_default')
 app.config['ADMIN_PASSWORD'] = os.environ.get('ADMIN_PASSWORD', 'admin')
