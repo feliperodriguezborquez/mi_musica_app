@@ -224,6 +224,28 @@ def _pick_watermark_kind(tags: Sequence[str], titulo: str = "") -> str:
     joined = _norm_str(" ".join(list(tags or []) + [titulo or ""]))
 
     # 1. Emparejamientos específicos por título / motivo poético de la obra
+    if "virgen del carmen" in t_norm:
+        return "virgen_carmen"
+    if "san francisco javier" in t_norm:
+        return "san_francisco_javier"
+    if "al santisimo sacramento" in t_norm:
+        return "al_santisimo_visita"
+    if "cristo en todas las almas" in t_norm:
+        return "al_santisimo"
+    if "ya no temo" in t_norm:
+        return "ya_no_temo"
+    if "ojos muertos" in t_norm:
+        return "ojos_muertos"
+    if "virginal doncella" in t_norm:
+        return "oh_virginal_doncella"
+    if "hoy nos ha nacido" in t_norm:
+        return "hoy_nos_ha_nacido"
+    if "estate senor" in t_norm:
+        return "estate_senor"
+    if t_norm == "a maria":
+        return "a_maria"
+    if t_norm == "la esperanza":
+        return "la_esperanza"
     if "pastores de belen" in t_norm:
         return "pastores_belen"
     if "sembrador" in t_norm:
