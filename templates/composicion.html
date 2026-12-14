@@ -1582,18 +1582,40 @@
 
         <!-- ====== CENTRO DE DESCARGAS Y COMPARTIR ORGANIZADO POR TIPO ====== -->
         {% if descargas_grupos and descargas_grupos.has_any %}
+        {% macro dl_svg(kind, sz=16) -%}
+            {%- if kind == 'audio' -%}
+                <svg class="dl-ico-svg" viewBox="0 0 24 24" width="{{ sz }}" height="{{ sz }}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+            {%- elif kind == 'score' -%}
+                <svg class="dl-ico-svg" viewBox="0 0 24 24" width="{{ sz }}" height="{{ sz }}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M10 17v-5l5-1v4"/><circle cx="8.5" cy="17" r="1.5"/></svg>
+            {%- elif kind == 'doc' -%}
+                <svg class="dl-ico-svg" viewBox="0 0 24 24" width="{{ sz }}" height="{{ sz }}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+            {%- elif kind == 'download' -%}
+                <svg class="dl-ico-svg" viewBox="0 0 24 24" width="{{ sz }}" height="{{ sz }}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            {%- elif kind == 'share' -%}
+                <svg class="dl-ico-svg" viewBox="0 0 24 24" width="{{ sz }}" height="{{ sz }}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+            {%- elif kind == 'zip' -%}
+                <svg class="dl-ico-svg" viewBox="0 0 24 24" width="{{ sz }}" height="{{ sz }}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8"/><path d="M1 3h22v5H1z"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
+            {%- elif kind == 'voice' -%}
+                <svg class="dl-ico-svg" viewBox="0 0 24 24" width="{{ sz }}" height="{{ sz }}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            {%- elif kind == 'midi' -%}
+                <svg class="dl-ico-svg" viewBox="0 0 24 24" width="{{ sz }}" height="{{ sz }}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="8" y1="4" x2="8" y2="13"/><line x1="12" y1="4" x2="12" y2="13"/><line x1="16" y1="4" x2="16" y2="13"/><line x1="10" y1="13" x2="10" y2="20"/><line x1="14" y1="13" x2="14" y2="20"/></svg>
+            {%- else -%}
+                <svg class="dl-ico-svg" viewBox="0 0 24 24" width="{{ sz }}" height="{{ sz }}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+            {%- endif -%}
+        {%- endmacro %}
         <div id="panel-downloads" class="obra-tab-panel {% if tabs_active and default_tab != 'panel-downloads' %}tab-hidden{% endif %}">
         <div class="downloads-section">
-            <h4>📥 Descargar o Compartir Archivos</h4>
+            <h4 class="dl-heading-inline">{{ dl_svg('download', 17) }} <span>Descargar o Compartir Archivos</span></h4>
 
             {# 1. Archivos principales (Audio MP3 y PDF principal) #}
             {% if descargas_grupos.esenciales %}
             <div class="dl-primary-grid">
                 {% for item in descargas_grupos.esenciales %}
                 {% set file_url = url_for('static', filename=item.archivo) %}
+                {% set ico_kind = 'audio' if item.icono == '🎵' else ('score' if item.icono == '🎼' else 'doc') %}
                 <div class="dl-primary-card">
                     <div class="dl-primary-info">
-                        <span class="dl-primary-icon">{{ item.icono }}</span>
+                        <span class="dl-primary-icon" aria-hidden="true">{{ dl_svg(ico_kind, 22) }}</span>
                         <div>
                             <div class="dl-primary-title">{{ item.nombre }}</div>
                             {% if item.subtitulo %}<div class="dl-primary-sub">{{ item.subtitulo }}</div>{% endif %}
@@ -1601,7 +1623,7 @@
                     </div>
                     <div class="dl-primary-actions">
                         <a href="{{ file_url }}" download class="dl-action-btn dl-action-download" title="Descargar {{ item.nombre }}">
-                            ⬇ Descargar
+                            {{ dl_svg('download', 14) }} <span>Descargar</span>
                         </a>
                         {% if item.shareable %}
                         <button type="button"
@@ -1611,7 +1633,7 @@
                                 data-share-file="{{ file_url }}"
                                 data-share-filename="{{ item.archivo.split('/')[-1] }}"
                                 title="Enviar archivo por WhatsApp o compartir">
-                            📤 Compartir
+                            {{ dl_svg('share', 14) }} <span>Compartir</span>
                         </button>
                         {% endif %}
                     </div>
@@ -1623,21 +1645,22 @@
             {# 2. Guiones y Reducciones (Coral, Vocal, Instrumental, Órgano y Coro...) #}
             {% if descargas_grupos.guiones %}
             <div class="dl-subgroup">
-                <div class="dl-subgroup-title">📑 Guiones y Arreglos</div>
+                <div class="dl-subgroup-title dl-heading-inline">{{ dl_svg('score', 15) }} <span>Guiones y Arreglos</span></div>
                 <div class="dl-chips-grid">
                     {% for doc in descargas_grupos.guiones %}
                     {% set doc_url = url_for('static', filename=doc.archivo) %}
                     <div class="dl-part-pill">
                         <a href="{{ doc_url }}" target="_blank" download class="dl-part-main" title="Descargar {{ doc.nombre }}">
-                            <span>{{ doc.icono }} {{ doc.nombre }}</span>
-                            <span class="dl-part-arrow">⬇</span>
+                            <span class="dl-heading-inline">{{ dl_svg('doc', 14) }} <span>{{ doc.nombre }}</span></span>
+                            <span class="dl-part-arrow" aria-hidden="true">{{ dl_svg('download', 13) }}</span>
                         </a>
                         <button type="button"
                                 class="dl-part-share js-share-trigger"
                                 data-share-title="{{ obra.titulo }} — {{ doc.nombre }}"
                                 data-share-file="{{ doc_url }}"
                                 data-share-filename="{{ doc.archivo.split('/')[-1] }}"
-                                title="Compartir archivo">📤</button>
+                                title="Compartir archivo"
+                                aria-label="Compartir {{ doc.nombre }}">{{ dl_svg('share', 14) }}</button>
                     </div>
                     {% endfor %}
                 </div>
@@ -1649,8 +1672,8 @@
             <form action="{{ url_for('descargar_partituras_zip', slug=obra.slug) }}" method="post" id="particellas-zip-form" class="dl-subgroup dl-particellas-box">
                 <div class="dl-particellas-header">
                     <div>
-                        <div class="dl-subgroup-title" style="margin-bottom: 2px;">🎻 Particellas por Voz e Instrumento</div>
-                        <span class="dl-particellas-hint">Descarga una parte individual (⬇ / 📤) o marca varias para bajarlas juntas en ZIP.</span>
+                        <div class="dl-subgroup-title dl-heading-inline" style="margin-bottom: 2px;">{{ dl_svg('score', 15) }} <span>Particellas por Voz e Instrumento</span></div>
+                        <span class="dl-particellas-hint">Descarga una parte individual o marca varias para bajarlas juntas en ZIP.</span>
                     </div>
                     <div class="dl-zip-controls">
                         {% if descargas_grupos.particellas_voces %}
@@ -1661,14 +1684,14 @@
                         {% endif %}
                         <button type="button" class="dl-quick-sel-btn" data-sel-group="todas">Todas</button>
                         <button type="button" class="dl-quick-sel-btn" data-sel-group="ninguna">Limpiar</button>
-                        <button type="submit" id="btn-download-zip" class="dl-zip-submit-btn" disabled>
-                            📦 Descargar ZIP (<span id="zip-sel-count">0</span>)
+                        <button type="submit" id="btn-download-zip" class="dl-zip-submit-btn dl-heading-inline" disabled>
+                            {{ dl_svg('zip', 14) }} <span>Descargar ZIP (<span id="zip-sel-count">0</span>)</span>
                         </button>
                     </div>
                 </div>
 
                 {% if descargas_grupos.particellas_voces %}
-                <div class="dl-family-label">🎤 Voces</div>
+                <div class="dl-family-label dl-heading-inline">{{ dl_svg('voice', 14) }} <span>Voces</span></div>
                 <div class="dl-chips-grid">
                     {% for p in descargas_grupos.particellas_voces %}
                     {% set p_url = url_for('static', filename=p.archivo) %}
@@ -1678,21 +1701,22 @@
                         </label>
                         <a href="{{ p_url }}" target="_blank" download class="dl-part-main" title="Descargar {{ p.nombre_completo }}">
                             <span>{{ p.nombre }}</span>
-                            <span class="dl-part-arrow">⬇</span>
+                            <span class="dl-part-arrow" aria-hidden="true">{{ dl_svg('download', 13) }}</span>
                         </a>
                         <button type="button"
                                 class="dl-part-share js-share-trigger"
                                 data-share-title="{{ obra.titulo }} — {{ p.nombre_completo }}"
                                 data-share-file="{{ p_url }}"
                                 data-share-filename="{{ p.archivo.split('/')[-1] }}"
-                                title="Compartir particella por WhatsApp">📤</button>
+                                title="Compartir particella por WhatsApp"
+                                aria-label="Compartir {{ p.nombre_completo }}">{{ dl_svg('share', 14) }}</button>
                     </div>
                     {% endfor %}
                 </div>
                 {% endif %}
 
                 {% if descargas_grupos.particellas_instrumentos %}
-                <div class="dl-family-label" style="margin-top: 12px;">🎻 Instrumentos</div>
+                <div class="dl-family-label dl-heading-inline" style="margin-top: 12px;">{{ dl_svg('audio', 14) }} <span>Instrumentos</span></div>
                 <div class="dl-chips-grid">
                     {% for p in descargas_grupos.particellas_instrumentos %}
                     {% set p_url = url_for('static', filename=p.archivo) %}
@@ -1702,14 +1726,15 @@
                         </label>
                         <a href="{{ p_url }}" target="_blank" download class="dl-part-main" title="Descargar {{ p.nombre_completo }}">
                             <span>{{ p.nombre }}</span>
-                            <span class="dl-part-arrow">⬇</span>
+                            <span class="dl-part-arrow" aria-hidden="true">{{ dl_svg('download', 13) }}</span>
                         </a>
                         <button type="button"
                                 class="dl-part-share js-share-trigger"
                                 data-share-title="{{ obra.titulo }} — {{ p.nombre_completo }}"
                                 data-share-file="{{ p_url }}"
                                 data-share-filename="{{ p.archivo.split('/')[-1] }}"
-                                title="Compartir particella por WhatsApp">📤</button>
+                                title="Compartir particella por WhatsApp"
+                                aria-label="Compartir {{ p.nombre_completo }}">{{ dl_svg('share', 14) }}</button>
                     </div>
                     {% endfor %}
                 </div>
@@ -1748,11 +1773,11 @@
             {# 4. Archivos técnicos de notación y MIDI (separados para no confundir con MP3 o PDF) #}
             {% if descargas_grupos.digitales %}
             <details class="dl-digital-details">
-                <summary class="dl-digital-summary">🎹 Archivos MIDI y Partitura Editable ({{ descargas_grupos.digitales|length }})</summary>
+                <summary class="dl-digital-summary dl-heading-inline">{{ dl_svg('midi', 15) }} <span>Archivos MIDI y Partitura Editable ({{ descargas_grupos.digitales|length }})</span></summary>
                 <div class="dl-chips-grid" style="margin-top: 10px;">
                     {% for dig in descargas_grupos.digitales %}
-                    <a href="{{ url_for('static', filename=dig.archivo) }}" download class="btn-download-pdf">
-                        {{ dig.icono }} {{ dig.nombre }}
+                    <a href="{{ url_for('static', filename=dig.archivo) }}" download class="btn-download-pdf dl-heading-inline">
+                        {{ dl_svg('score', 14) }} <span>{{ dig.nombre }}</span>
                     </a>
                     {% endfor %}
                 </div>

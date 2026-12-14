@@ -1,7 +1,12 @@
 <div class="filter-container" id="filter-container" data-context="{{ page_context or 'index' }}" data-tag-name="{{ tag_nombre or '' }}">
     <form method="get" class="filter-form" id="filter-form" onsubmit="return false;">
         <div class="search-bar">
-            <span class="search-icon">🔍</span>
+            <span class="search-icon" aria-hidden="true">
+                <svg class="btn-icon-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="7.5"/>
+                    <line x1="20" y1="20" x2="16.4" y2="16.4"/>
+                </svg>
+            </span>
             <input type="text"
                    name="search"
                    id="search-input"

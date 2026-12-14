@@ -7912,7 +7912,102 @@ footer {
     --wm-seal-opacity: 0.88;
 }
 
-/* Detalles secundarios en Olivo eclesial (línea del header, pestaña activa, Ficha y menú lateral) */
+/* ============================================================
+   SISTEMA HOMOGÉNEO PAN DE ORO (ACCIÓN/MÚSICA) + OLIVO (ESTADO ACTIVO/ORGANIZACIÓN)
+   Sin degradados bicolor — cada línea y control de un solo color limpio.
+   ============================================================ */
+
+/* Contraste nítido en botones dorados llenos (Descargar, ZIP, Reproducir todo) */
+.dl-action-download,
+.dl-zip-submit-btn:not(:disabled),
+.btn-playlist-hero:not(.btn-playlist-secondary) {
+    color: var(--color-on-principal) !important;
+}
+.dl-heading-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.dl-primary-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-principal);
+}
+.dl-action-share .dl-ico-svg,
+.dl-part-share .dl-ico-svg,
+.dl-subgroup-title .dl-ico-svg,
+.dl-family-label .dl-ico-svg,
+.dl-digital-summary .dl-ico-svg {
+    color: var(--color-principal);
+}
+.dl-action-download .dl-ico-svg,
+.dl-zip-submit-btn .dl-ico-svg {
+    color: currentColor;
+}
+.dl-part-share {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* 1. Catálogo / Filtros: Olivo para filtros/orden activos y contador de obras */
+.ui-polished .category-pill.active,
+.category-pill.active,
+.ui-polished .sort-button.active,
+.sort-button.active {
+    background: var(--color-olivo) !important;
+    border-color: var(--color-olivo) !important;
+    color: #ffffff !important;
+    box-shadow: none !important;
+}
+[data-theme="dark"] .ui-polished .category-pill.active,
+[data-theme="dark"] .category-pill.active,
+[data-theme="dark"] .ui-polished .sort-button.active,
+[data-theme="dark"] .sort-button.active {
+    color: #0e1410 !important;
+}
+.song-count-badge {
+    color: var(--color-olivo) !important;
+    background: var(--color-olivo-bg) !important;
+    border: 1px solid var(--color-olivo-borde) !important;
+}
+
+/* 2. Listas de Reproducción y Tags: Olivo en estructura, contadores y "Ver todas" (Play sigue en Pan de Oro) */
+.seccion-lista {
+    border-left: 3px solid var(--color-olivo) !important;
+}
+.seccion-count {
+    color: var(--color-olivo) !important;
+    background: var(--color-olivo-bg) !important;
+    border: 1px solid var(--color-olivo-borde) !important;
+    padding: 2px 9px;
+    border-radius: 999px;
+}
+.tag-count-pill {
+    color: var(--color-olivo) !important;
+    background: var(--color-olivo-bg) !important;
+}
+.tag-link-todas {
+    border-color: var(--color-olivo-borde) !important;
+    color: var(--color-olivo) !important;
+    background: var(--color-olivo-bg) !important;
+    font-weight: 600;
+}
+.tag-link-todas:hover {
+    background: var(--color-olivo) !important;
+    border-color: var(--color-olivo) !important;
+    color: #ffffff !important;
+}
+[data-theme="dark"] .tag-link-todas:hover {
+    color: #0e1410 !important;
+}
+.tag-link-todas:hover .tag-count-pill {
+    color: currentColor !important;
+    background: rgba(255, 255, 255, 0.16) !important;
+}
+
+/* 3. Ficha de Obra: Olivo en pestaña activa, botón Ficha, tags de ficha e ítem activo lateral */
 .obra-ficha-tag {
     color: var(--color-olivo);
     background: var(--color-olivo-bg);
@@ -7930,16 +8025,17 @@ footer {
     border-left: 3px solid var(--color-olivo);
     background: var(--color-olivo-bg);
 }
-header::after {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: -1px;
-    height: 2px;
-    background: linear-gradient(90deg, var(--color-principal) 0%, var(--color-principal) 62%, var(--color-olivo) 90%, transparent 100%);
-    opacity: 0.72;
-    pointer-events: none;
+
+/* 4. Navegación superior: línea sólida discreta de un solo color (sin degradé, y SOLO en la cabecera principal) */
+body > header {
+    border-bottom: 1.5px solid var(--color-borde) !important;
+}
+body > header nav a.nav-active {
+    color: var(--color-olivo) !important;
+    border-bottom-color: var(--color-olivo) !important;
+}
+body > header nav a.nav-active::after {
+    background: var(--color-olivo) !important;
 }
 
 /* Botones con ícono SVG monocromo / dorado (Modo Atril y Compartir) */
