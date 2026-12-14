@@ -11,7 +11,30 @@ Servicio de Calendario Litúrgico Católico y Santoral (Propio de Chile - CECh +
 import datetime
 import re
 from typing import Dict, List, Any, Optional, Tuple
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from unidecode import unidecode
+
+
+def get_chile_now() -> datetime.datetime:
+    """Devuelve fecha y hora actual en Chile continental (America/Santiago), con fallback DST exacto si falta tzdata."""
+    try:
+        return datetime.datetime.now(ZoneInfo("America/Santiago"))
+    except ZoneInfoNotFoundError:
+        now_utc = datetime.datetime.now(datetime.timezone.utc)
+        y = now_utc.year
+        # Regla oficial de horario de verano de Chile continental:
+        # 1er domingo de septiembre (04:00 UTC) -> UTC-3 hasta 1er domingo de abril (03:00 UTC) -> UTC-4
+        apr1 = datetime.datetime(y, 4, 1, 3, 0, tzinfo=datetime.timezone.utc)
+        first_sun_apr = apr1 + datetime.timedelta(days=(6 - apr1.weekday()) % 7)
+        sep1 = datetime.datetime(y, 9, 1, 4, 0, tzinfo=datetime.timezone.utc)
+        first_sun_sep = sep1 + datetime.timedelta(days=(6 - sep1.weekday()) % 7)
+        offset_hours = -4 if (first_sun_apr <= now_utc < first_sun_sep) else -3
+        return now_utc.astimezone(datetime.timezone(datetime.timedelta(hours=offset_hours)))
+
+
+def get_chile_today() -> datetime.date:
+    """Devuelve la fecha de hoy en hora local de Chile (evita que el santoral cambie a las 21:00 por UTC en Render)."""
+    return get_chile_now().date()
 
 DIAS_SEMANA_ES = [
     "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"
@@ -549,7 +572,7 @@ def get_liturgical_day(target_date: Optional[datetime.date] = None) -> Dict[str,
     """
     Calcula toda la ficha litúrgica de `target_date` para Chile + Iglesia Universal.
     """
-    d = target_date or datetime.date.today()
+    d = target_date or get_chile_today()
     y = d.year
     is_sunday = (d.weekday() == 6)
 
@@ -1134,7 +1157,7 @@ def get_upcoming_highlights(from_date: Optional[datetime.date] = None, days_ahea
     Devuelve los próximos hitos litúrgicos relevantes (Solemnidades, Fiestas chilenas,
     inicio de tiempos fuertes y santos destacados) a partir de `from_date`.
     """
-    start = from_date or datetime.date.today()
+    start = from_date or get_chile_today()
     highlights = []
     for offset in range(0, days_ahead + 1):
         d = start + datetime.timedelta(days=offset)

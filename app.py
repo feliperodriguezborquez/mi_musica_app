@@ -78,6 +78,7 @@ from services.catalog_service import (
 from services.lyrics_service import lrc_to_letras, letras_to_lrc
 from services.calendar_service import (
     compute_easter,
+    get_chile_today,
     get_liturgical_day,
     match_songs_for_day,
     get_upcoming_highlights,
@@ -417,7 +418,7 @@ def ver_listas():
 @app.route('/calendario')
 def ver_calendario():
     """Calendario Litúrgico y Santoral (Propio de Chile + Universal) con sugerencias automáticas de repertorio."""
-    hoy = datetime.date.today()
+    hoy = get_chile_today()
     raw_fecha = (request.args.get('fecha') or '').strip()
     selected_date = hoy
     if raw_fecha:
@@ -719,7 +720,7 @@ def _render_obra_detail(obra_encontrada: Cancion):
     sort_by = request.args.get('sort_by') or default_sort
 
     if context == 'calendario':
-        sel_d = datetime.date.today()
+        sel_d = get_chile_today()
         if cal_fecha:
             try:
                 sel_d = datetime.date.fromisoformat(cal_fecha)
@@ -1238,7 +1239,7 @@ def nueva_cancion():
         titulo='',
         musica='Felipe Rodríguez',
         idioma='Español',
-        anio=datetime.datetime.now().year,
+        anio=get_chile_today().year,
         tipo='local',
         tipo_pdf='partitura',
         categorias_json=json.dumps(['Composición'], ensure_ascii=False),

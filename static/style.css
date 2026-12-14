@@ -6773,7 +6773,7 @@ body.modo-atril-active .detail-waveform-card {
     --color-olivo-bg: rgba(119, 171, 132, 0.13);
     --color-olivo-borde: rgba(119, 171, 132, 0.36);
     --color-boton-nav: rgba(226, 186, 79, 0.12);
-    --color-tag-bg: #1e1c17;
+    --color-tag-bg: #1c1c1f;
     --color-tag-texto: #ecc965;
     --color-borde: #2a2a2e;
 
@@ -6799,7 +6799,7 @@ body.modo-atril-active .detail-waveform-card {
     left: 0;
     height: 2.5px;
     width: 0;
-    background: var(--color-principal);
+    background: var(--color-olivo);
     z-index: 12000;
     pointer-events: none;
     opacity: 0;
@@ -7209,9 +7209,14 @@ footer {
     border-radius: 0 0 12px 12px !important;
     background: var(--color-fondo-secundario) !important;
     min-height: 540px;
-    display: flex;
-    align-items: flex-start;
-    justify-content: center;
+    display: block !important;
+    text-align: center;
+    overflow: auto !important;
+    touch-action: pan-x pan-y;
+}
+.pdf-render-canvas {
+    display: block;
+    margin: 0 auto;
 }
 
 @media (max-width: 768px) {
@@ -7951,11 +7956,15 @@ footer {
     justify-content: center;
 }
 
-/* 1. Catálogo / Filtros: Olivo para filtros/orden activos y contador de obras */
+/* 1. Catálogo / Filtros: Olivo para filtros/orden activos, contador de obras y banner "Hoy en la Liturgia" */
+.ui-polished .category-pills-wrapper {
+    background: var(--color-fondo-secundario) !important;
+}
 .ui-polished .category-pill.active,
 .category-pill.active,
 .ui-polished .sort-button.active,
-.sort-button.active {
+.sort-button.active,
+.cal-quick-pill.active {
     background: var(--color-olivo) !important;
     border-color: var(--color-olivo) !important;
     color: #ffffff !important;
@@ -7964,7 +7973,8 @@ footer {
 [data-theme="dark"] .ui-polished .category-pill.active,
 [data-theme="dark"] .category-pill.active,
 [data-theme="dark"] .ui-polished .sort-button.active,
-[data-theme="dark"] .sort-button.active {
+[data-theme="dark"] .sort-button.active,
+[data-theme="dark"] .cal-quick-pill.active {
     color: #0e1410 !important;
 }
 .song-count-badge {
@@ -7972,11 +7982,20 @@ footer {
     background: var(--color-olivo-bg) !important;
     border: 1px solid var(--color-olivo-borde) !important;
 }
-
-/* 2. Listas de Reproducción y Tags: Olivo en estructura, contadores y "Ver todas" (Play sigue en Pan de Oro) */
-.seccion-lista {
-    border-left: 3px solid var(--color-olivo) !important;
+.liturgia-today-strip {
+    border-color: var(--color-olivo-borde) !important;
+    background: var(--color-blanco) !important;
 }
+.liturgia-today-strip:hover {
+    border-color: var(--color-olivo) !important;
+    box-shadow: 0 4px 12px var(--color-olivo-bg) !important;
+}
+.liturgia-today-strip .lts-kicker,
+.liturgia-today-strip .lts-arrow {
+    color: var(--color-olivo) !important;
+}
+
+/* 2. Listas de Reproducción y Tags: sin barras laterales pesadas — Olivo solo en contadores y "Ver todas" */
 .seccion-count {
     color: var(--color-olivo) !important;
     background: var(--color-olivo-bg) !important;

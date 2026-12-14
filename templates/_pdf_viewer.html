@@ -123,10 +123,10 @@
                     try { currentRenderTask.cancel(); } catch(e) {}
                 }
                 pdfDoc.getPage(num).then(page => {
-                    const parentWidth = canvas.parentElement ? canvas.parentElement.clientWidth : 0;
-                    const containerWidth = parentWidth > 50 ? (parentWidth - 32) : Math.min(950, window.innerWidth - 40);
+                    // Medir siempre el contenedor externo fijo (nunca el ancho variable tras hacer zoom)
+                    const outerWidth = container.clientWidth > 50 ? (container.clientWidth - 36) : Math.min(950, window.innerWidth - 40);
                     const unscaled = page.getViewport({ scale: 1.0 });
-                    const baseScale = (containerWidth / unscaled.width) * pdfZoomFactor;
+                    const baseScale = (outerWidth / unscaled.width) * pdfZoomFactor;
 
                     const dpr = Math.min(2.0, Math.max(window.devicePixelRatio || 1, 1.5));
                     const displayViewport = page.getViewport({ scale: baseScale });
@@ -134,9 +134,9 @@
 
                     canvas.width = Math.round(renderViewport.width);
                     canvas.height = Math.round(renderViewport.height);
-                    canvas.style.width = '100%';
-                    canvas.style.maxWidth = Math.round(displayViewport.width) + 'px';
-                    canvas.style.height = 'auto';
+                    canvas.style.width = Math.round(displayViewport.width) + 'px';
+                    canvas.style.maxWidth = 'none';
+                    canvas.style.height = Math.round(displayViewport.height) + 'px';
 
                     ctx.fillStyle = '#ffffff';
                     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -197,31 +197,43 @@
                 ensurePdfLoaded();
             }
 
-            if (true) {
-
-                container.querySelector('.pdf-prev-btn')?.addEventListener('click', () => {
-                    if (pageNum <= 1) return;
-                    pageNum--;
-                    if (pageRendering) pageNumPending = pageNum; else renderPage(pageNum);
-                });
-                container.querySelector('.pdf-next-btn')?.addEventListener('click', () => {
-                    if (pdfDoc && pageNum >= pdfDoc.numPages) return;
-                    pageNum++;
-                    if (pageRendering) pageNumPending = pageNum; else renderPage(pageNum);
-                });
-                container.querySelector('.pdf-zoom-in')?.addEventListener('click', () => {
-                    pdfZoomFactor = Math.min(2.5, +(pdfZoomFactor + 0.15).toFixed(2));
-                    renderPage(pageNum);
-                });
-                container.querySelector('.pdf-zoom-out')?.addEventListener('click', () => {
-                    pdfZoomFactor = Math.max(0.5, +(pdfZoomFactor - 0.15).toFixed(2));
-                    renderPage(pageNum);
-                });
-                container.querySelector('.pdf-zoom-reset')?.addEventListener('click', () => {
-                    pdfZoomFactor = 1.0;
-                    renderPage(pageNum);
-                });
+            function applyPdfZoom(nextFactor) {
+                const clamped = Math.min(2.5, Math.max(0.5, +nextFactor.toFixed(2)));
+                if (clamped === pdfZoomFactor) return;
+                pdfZoomFactor = clamped;
+                if (pageRendering) pageNumPending = pageNum;
+                else renderPage(pageNum);
             }
+
+            container.querySelector('.pdf-prev-btn')?.addEventListener('click', () => {
+                if (pageNum <= 1) return;
+                pageNum--;
+                if (pageRendering) pageNumPending = pageNum; else renderPage(pageNum);
+            });
+            container.querySelector('.pdf-next-btn')?.addEventListener('click', () => {
+                if (pdfDoc && pageNum >= pdfDoc.numPages) return;
+                pageNum++;
+                if (pageRendering) pageNumPending = pageNum; else renderPage(pageNum);
+            });
+            container.querySelector('.pdf-zoom-in')?.addEventListener('click', () => applyPdfZoom(pdfZoomFactor + 0.15));
+            container.querySelector('.pdf-zoom-out')?.addEventListener('click', () => applyPdfZoom(pdfZoomFactor - 0.15));
+            container.querySelector('.pdf-zoom-reset')?.addEventListener('click', () => applyPdfZoom(1.0));
+
+            // Interceptar Ctrl+rueda / pellizco de trackpad solo sobre el visor PDF para que no haga zoom a toda la página
+            const pdfWrapper = container.querySelector('.pdf-canvas-wrapper');
+            let wheelZoomTimer = null;
+            pdfWrapper?.addEventListener('wheel', (e) => {
+                if (!e.ctrlKey && !e.metaKey) return;
+                e.preventDefault();
+                const delta = e.deltaY < 0 ? 0.10 : -0.10;
+                pdfZoomFactor = Math.min(2.5, Math.max(0.5, +(pdfZoomFactor + delta).toFixed(2)));
+                updateZoomDisplay();
+                clearTimeout(wheelZoomTimer);
+                wheelZoomTimer = setTimeout(() => {
+                    if (pageRendering) pageNumPending = pageNum;
+                    else renderPage(pageNum);
+                }, 70);
+            }, { passive: false });
 
             // ====== Motor Interactivo de Acordes (2 Columnas, Enarmonía Limpia y Cejillo) ======
             const chordPanel = document.getElementById('interactive-chords-panel');
