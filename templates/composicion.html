@@ -121,27 +121,58 @@
             <div class="obra-hero-main">
                 <h2 class="obra-hero-title">{{ obra.titulo }}</h2>
 
-                {% set primary_meta = [] %}
-                {% if 'Arreglo' in obra.categorias and obra.arreglo and obra.musica and obra.arreglo != obra.musica %}
-                    {% set _ = primary_meta.append(obra.musica) %}
-                    {% set _ = primary_meta.append('Arr. ' ~ obra.arreglo) %}
-                {% elif obra.musica %}
-                    {% set _ = primary_meta.append(obra.musica) %}
-                {% elif obra.arreglo %}
-                    {% set _ = primary_meta.append('Arr. ' ~ obra.arreglo) %}
-                {% endif %}
-                {% if obra.letra and obra.letra != obra.musica and (obra.letra | length) <= 30 %}
-                    {% set _ = primary_meta.append(obra.letra) %}
-                {% endif %}
-                {% if obra.anio %}
-                    {% set _ = primary_meta.append(obra.anio | string) %}
+                {% if obra.descripcion %}
+                    <p class="song-subtitle">{{ obra.descripcion }}</p>
                 {% endif %}
 
                 {% set fecha_completa = (('%02d/%02d/%04d' | format(obra.dia, obra.mes, obra.anio)) if (obra.dia and obra.mes and obra.anio) else (('%02d/%04d' | format(obra.mes, obra.anio)) if (obra.mes and obra.anio) else ((obra.anio | string) if obra.anio else ''))) %}
 
+                <dl class="obra-hero-credits">
+                    {% if obra.musica %}
+                        <div class="obra-credit-item">
+                            <dt>Música</dt>
+                            <dd>{{ obra.musica }}</dd>
+                        </div>
+                    {% endif %}
+                    {% if obra.letra %}
+                        <div class="obra-credit-item">
+                            <dt>Texto</dt>
+                            <dd>{{ obra.letra }}</dd>
+                        </div>
+                    {% endif %}
+                    {% if obra.arreglo and obra.arreglo != obra.musica %}
+                        <div class="obra-credit-item">
+                            <dt>Arreglo</dt>
+                            <dd>{{ obra.arreglo }}</dd>
+                        </div>
+                    {% endif %}
+                    {% if obra.adaptacion and obra.adaptacion != obra.musica and obra.adaptacion != obra.letra %}
+                        <div class="obra-credit-item">
+                            <dt>Adaptación</dt>
+                            <dd>{{ obra.adaptacion }}</dd>
+                        </div>
+                    {% endif %}
+                    {% if obra.interprete %}
+                        <div class="obra-credit-item">
+                            <dt>Intérprete</dt>
+                            <dd>{{ obra.interprete }}</dd>
+                        </div>
+                    {% endif %}
+                    {% if obra.anio %}
+                        <div class="obra-credit-item">
+                            <dt>Año</dt>
+                            <dd>{{ obra.anio }}</dd>
+                        </div>
+                    {% endif %}
+                </dl>
+
                 <div class="obra-credits-row">
-                    {% if primary_meta %}
-                        <p class="obra-credits-line">{{ primary_meta | join('  ·  ') }}</p>
+                    {% if processed_tags %}
+                        <div class="obra-hero-tags" aria-label="Temas litúrgicos">
+                            {% for item in processed_tags[:3] %}
+                                <a href="{{ url_for('ver_tag', tag_name=item.tag_name) }}" class="obra-hero-tag-pill">{{ item.label }}</a>
+                            {% endfor %}
+                        </div>
                     {% endif %}
 
                     <div class="obra-meta-popover-wrap" id="obra-meta-popover-wrap">
@@ -156,7 +187,7 @@
                                 <line x1="12" y1="16" x2="12" y2="11.5"></line>
                                 <circle cx="12" cy="8.2" r="0.8" fill="currentColor"></circle>
                             </svg>
-                            <span>Ficha</span>
+                            <span>Ficha completa</span>
                         </button>
 
                         <div class="obra-meta-popover-card" id="obra-meta-popover" role="region" aria-label="Ficha técnica de la obra">
@@ -216,10 +247,6 @@
                         </div>
                     </div>
                 </div>
-
-                {% if obra.descripcion %}
-                    <p class="song-subtitle">{{ obra.descripcion }}</p>
-                {% endif %}
             </div>
             <div class="obra-hero-watermark" aria-hidden="true">
                 <img src="{{ url_for('static', filename=(obra | song_watermark_path)) }}" alt="" loading="eager" decoding="async">

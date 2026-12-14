@@ -7966,16 +7966,16 @@ footer {
    E ÍCONOS MONOCROMO/DORADO EN FICHA DE OBRA
    ============================================================ */
 :root {
-    --wm-hero-filter: brightness(1.06) saturate(1.42) contrast(1.02);
-    --wm-hero-opacity: 0.54;
-    --wm-seal-filter: brightness(1.05) saturate(1.26) contrast(0.96);
-    --wm-seal-opacity: 0.86;
+    --wm-hero-filter: brightness(1.04) saturate(1.42) contrast(1.04);
+    --wm-hero-opacity: 0.68;
+    --wm-seal-filter: brightness(1.04) saturate(1.28) contrast(0.98);
+    --wm-seal-opacity: 0.92;
 }
 [data-theme="dark"] {
-    --wm-hero-filter: brightness(2.08) saturate(1.22) contrast(1.04);
-    --wm-hero-opacity: 0.48;
-    --wm-seal-filter: brightness(2.06) saturate(1.18) contrast(1.00);
-    --wm-seal-opacity: 0.88;
+    --wm-hero-filter: brightness(2.08) saturate(1.22) contrast(1.05);
+    --wm-hero-opacity: 0.60;
+    --wm-seal-filter: brightness(2.06) saturate(1.18) contrast(1.02);
+    --wm-seal-opacity: 0.94;
 }
 
 /* ============================================================
@@ -8165,21 +8165,80 @@ body > header nav a.nav-active::after {
     color: currentColor;
 }
 
-/* Opción A · Grabado flotante a la derecha del Hero editorial */
+/* Opción A · Grabado flotante a la derecha del Hero editorial (protagonista y respirable) */
 .obra-hero-top {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 24px;
+    gap: 28px;
 }
 .obra-hero-top .obra-hero-main {
     flex: 1 1 auto;
     min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.obra-hero-credits {
+    margin: 4px 0 2px 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.obra-credit-item {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 0.93rem;
+    line-height: 1.4;
+}
+.obra-credit-item dt {
+    margin: 0;
+    font-weight: 600;
+    color: var(--color-olivo);
+    min-width: 78px;
+    flex-shrink: 0;
+}
+.obra-credit-item dd {
+    margin: 0;
+    color: var(--color-texto);
+    opacity: 0.9;
+}
+.obra-hero-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.obra-hero-tag-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 500;
+    text-decoration: none;
+    color: var(--color-olivo);
+    background: var(--color-olivo-suave, rgba(60, 89, 51, 0.09));
+    border: 1px solid rgba(60, 89, 51, 0.24);
+    transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+.obra-hero-tag-pill:hover {
+    background: var(--color-olivo);
+    color: #ffffff;
+    border-color: var(--color-olivo);
+}
+[data-theme="dark"] .obra-hero-tag-pill {
+    background: rgba(139, 174, 126, 0.12);
+    border-color: rgba(139, 174, 126, 0.30);
+}
+[data-theme="dark"] .obra-hero-tag-pill:hover {
+    color: #0e1410;
 }
 .obra-hero-watermark {
     flex: 0 0 auto;
-    width: 210px;
-    height: 158px;
+    width: clamp(235px, 28vw, 315px);
+    height: 245px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -8198,10 +8257,14 @@ body > header nav a.nav-active::after {
 }
 
 /* Opción C1 · Mini-sello ilustrado a la izquierda de cada fila del catálogo */
+.ui-polished .tarjeta-obra,
+.tarjeta-obra {
+    padding: 11px 20px !important;
+}
 .tarjeta-left-group {
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: 16px;
     min-width: 0;
     flex: 1 1 auto;
 }
@@ -8221,9 +8284,9 @@ body > header nav a.nav-active::after {
     padding-left: 0 !important;
 }
 .song-card-seal {
-    width: 52px;
-    height: 52px;
-    border-radius: 10px;
+    width: 68px;
+    height: 68px;
+    border-radius: 12px;
     background: var(--color-fondo-secundario);
     border: 1px solid var(--color-borde);
     display: flex;
@@ -8253,32 +8316,39 @@ body > header nav a.nav-active::after {
 
 @media (max-width: 768px) {
     .obra-hero-top {
-        gap: 14px;
+        gap: 16px;
     }
     .obra-hero-watermark {
-        width: 112px;
-        height: 92px;
+        width: 175px;
+        height: 165px;
+    }
+    .obra-credit-item {
+        font-size: 0.88rem;
+    }
+    .obra-credit-item dt {
+        min-width: 68px;
     }
     .tarjeta-left-group {
         width: 100%;
         gap: 12px;
     }
     .song-card-seal {
-        width: 44px;
-        height: 44px;
-        padding: 3px;
-        border-radius: 9px;
+        width: 56px;
+        height: 56px;
+        padding: 2px;
+        border-radius: 10px;
     }
 }
-@media (max-width: 520px) {
+@media (max-width: 560px) {
     .obra-hero-top {
-        flex-direction: row;
-        align-items: center;
-        gap: 10px;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 14px;
     }
     .obra-hero-watermark {
-        width: 82px;
-        height: 68px;
+        width: min(225px, 64vw);
+        height: 168px;
+        margin: 2px auto 0;
         flex-shrink: 0;
     }
 }
