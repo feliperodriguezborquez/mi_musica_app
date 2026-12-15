@@ -246,6 +246,24 @@ def _pick_watermark_kind(tags: Sequence[str], titulo: str = "") -> str:
         return "a_maria"
     if t_norm == "la esperanza":
         return "la_esperanza"
+    if "emprenda la esperanza" in t_norm:
+        return "emprenda_esperanza"
+    if "virgenes santas" in t_norm:
+        return "virgenes_santas"
+    if "oveja perdida" in t_norm:
+        return "oveja_perdida"
+    if "octavas de pascua" in t_norm:
+        return "octavas_pascua"
+    if "ven senor jesus" in t_norm:
+        return "ven_senor_jesus"
+    if "secuencia de pascua" in t_norm:
+        return "secuencia_pascua"
+    if "esau y jacob" in t_norm:
+        return "esau_y_jacob"
+    if "tu me llamaste" in t_norm:
+        return "senor_tu_me_llamaste"
+    if "luz de navidad" in t_norm:
+        return "luz_de_navidad"
     if "pastores de belen" in t_norm:
         return "pastores_belen"
     if "sembrador" in t_norm:
@@ -265,23 +283,15 @@ def _pick_watermark_kind(tags: Sequence[str], titulo: str = "") -> str:
     if "bienvenido seas" in t_norm:
         return "pentecostes_paloma"
 
-    # 2. Préstamos temporales de grabados existentes (pendientes de grabado propio en Tandas 2–3)
+    # 2. Préstamos temporales de grabados existentes (solo 8 canciones restantes: 5 por generar + 3 baja prioridad)
     if "palabra de dios crucificada" in t_norm:
         return "ojos_muertos"           # temporal: rostro de Cristo coronado de espinas
-    if "tu me llamaste" in t_norm or "quedate con nosotros" in t_norm:
+    if "quedate con nosotros" in t_norm:
         return "estate_senor"           # temporal: camino siguiendo a Jesús
     if "senor, ten piedad" in t_norm or "senor ten piedad" in t_norm or t_norm == "kyrie":
         return "al_santisimo_visita"    # temporal: oración humilde ante el altar
-    if "esau y jacob" in t_norm:
-        return "de_profundis"           # temporal: súplica a Dios ("líbrame de la mano de mi hermano")
-    if "emprenda la esperanza" in t_norm or "ven senor jesus" in t_norm:
-        return "santo_angeles"          # temporal: coros / ejércitos celestiales
-    if "octavas de pascua" in t_norm or "virgenes santas" in t_norm:
-        return "ya_no_temo"             # temporal: encuentro con Cristo Resucitado / luz en la noche
-    if "secuencia de pascua" in t_norm or any(k in t_norm for k in ("oveja", "buen pastor")):
-        return "cordero_nortino"        # temporal: Cordero Pascual / pastor
-    if "luz de navidad" in t_norm:
-        return "hoy_nos_ha_nacido"      # temporal: Niño Jesús en el pesebre estrellado (hasta refinar Luz de Navidad)
+    if "buen pastor" in t_norm:
+        return "oveja_perdida"          # temporal: Buen Pastor cargando la oveja
     if any(k in t_norm for k in ("miserere", "eripe")):
         return "de_profundis"           # temporal: familia de Salmos Penitenciales
 
