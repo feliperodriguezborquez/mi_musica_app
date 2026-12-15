@@ -262,6 +262,20 @@ def _pick_watermark_kind(tags: Sequence[str], titulo: str = "") -> str:
         return "esau_y_jacob"
     if "tu me llamaste" in t_norm:
         return "senor_tu_me_llamaste"
+    if t_norm == "kyrie":
+        return "kyrie"
+    if "miserere" in t_norm:
+        return "miserere"
+    if "eripe" in t_norm:
+        return "eripe_me"
+    if "senor, ten piedad" in t_norm or "senor ten piedad" in t_norm:
+        return "senor_ten_piedad"
+    if "palabra de dios crucificada" in t_norm:
+        return "palabra_crucificada"
+    if "quedate con nosotros" in t_norm:
+        return "quedate_con_nosotros"
+    if "invocacion al espiritu" in t_norm:
+        return "invocacion_espiritu"
     if "luz de navidad" in t_norm:
         return "luz_de_navidad"
     if "pastores de belen" in t_norm:
@@ -282,20 +296,10 @@ def _pick_watermark_kind(tags: Sequence[str], titulo: str = "") -> str:
         return "rosa_mistica"
     if "bienvenido seas" in t_norm:
         return "pentecostes_paloma"
-
-    # 2. Préstamos temporales de grabados existentes (solo 8 canciones restantes: 5 por generar + 3 baja prioridad)
-    if "palabra de dios crucificada" in t_norm:
-        return "ojos_muertos"           # temporal: rostro de Cristo coronado de espinas
-    if "quedate con nosotros" in t_norm:
-        return "estate_senor"           # temporal: camino siguiendo a Jesús
-    if "senor, ten piedad" in t_norm or "senor ten piedad" in t_norm or t_norm == "kyrie":
-        return "al_santisimo_visita"    # temporal: oración humilde ante el altar
     if "buen pastor" in t_norm:
-        return "oveja_perdida"          # temporal: Buen Pastor cargando la oveja
-    if any(k in t_norm for k in ("miserere", "eripe")):
-        return "de_profundis"           # temporal: familia de Salmos Penitenciales
+        return "oveja_perdida"  # dueño definitivo del Buen Pastor con la oveja al hombro
 
-    # 3. Fallback por tema litúrgico general
+    # 2. Fallback por tema litúrgico general (para futuras obras nuevas del catálogo)
     if any(k in joined for k in ("virgen", "maria", "rosa mistica", "carmen", "doncella", "salve", "magnificat")):
         return "rosa_mistica"
     if any(k in joined for k in ("espiritu santo", "pentecostes", "paraclito")):
