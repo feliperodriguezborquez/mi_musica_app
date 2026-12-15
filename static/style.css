@@ -7966,16 +7966,16 @@ footer {
    E ÍCONOS MONOCROMO/DORADO EN FICHA DE OBRA
    ============================================================ */
 :root {
-    --wm-hero-filter: brightness(1.04) saturate(1.42) contrast(1.04);
-    --wm-hero-opacity: 0.68;
-    --wm-seal-filter: brightness(1.04) saturate(1.28) contrast(0.98);
-    --wm-seal-opacity: 0.92;
+    --wm-hero-filter: brightness(0.90) saturate(1.72) contrast(1.12);
+    --wm-hero-opacity: 0.92;
+    --wm-seal-filter: brightness(0.89) saturate(1.66) contrast(1.10);
+    --wm-seal-opacity: 0.98;
 }
 [data-theme="dark"] {
-    --wm-hero-filter: brightness(2.08) saturate(1.22) contrast(1.05);
-    --wm-hero-opacity: 0.60;
-    --wm-seal-filter: brightness(2.06) saturate(1.18) contrast(1.02);
-    --wm-seal-opacity: 0.94;
+    --wm-hero-filter: brightness(1.58) saturate(1.22) contrast(1.06);
+    --wm-hero-opacity: 0.90;
+    --wm-seal-filter: brightness(1.60) saturate(1.20) contrast(1.05);
+    --wm-seal-opacity: 0.98;
 }
 
 /* ============================================================

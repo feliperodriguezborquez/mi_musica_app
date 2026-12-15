@@ -14,7 +14,7 @@ import os
 import unicodedata
 from typing import List, Optional, Sequence, Tuple
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageEnhance, ImageFont
 
 
 # ============================================================
@@ -343,8 +343,12 @@ def _draw_thematic_watermark(
         nh = max(1, int(round(wm_img.height * scale)))
         resized = wm_img.resize((nw, nh), Image.Resampling.LANCZOS)
 
-        # Ajustar opacidad uniforme para lucir delicada en grande y nítida en miniatura de WhatsApp
-        r_ch, g_ch, b_ch, a_ch = resized.split()
+        # Realzar saturación/riqueza del dorado y presencia de línea para lucir nítido al primer golpe de vista
+        rgb_part = resized.convert("RGB")
+        rgb_part = ImageEnhance.Color(rgb_part).enhance(1.32)
+        rgb_part = ImageEnhance.Brightness(rgb_part).enhance(0.89)
+        r_ch, g_ch, b_ch = rgb_part.split()
+        a_ch = resized.split()[3]
         a_soft = a_ch.point(lambda v: min(255, int(v * alpha_scale)))
         tinted = Image.merge("RGBA", (r_ch, g_ch, b_ch, a_soft))
 
@@ -830,7 +834,7 @@ def render_song_og_png(
         cx=572 * S,
         cy=zone_mid_y,
         size=wm_size,
-        alpha_scale=0.58,
+        alpha_scale=0.92,
     )
 
     # Créditos a la izquierda (etiquetas en Olivo cálido, valores en carbón)
