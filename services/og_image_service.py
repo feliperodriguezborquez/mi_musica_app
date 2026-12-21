@@ -297,7 +297,7 @@ def _pick_watermark_kind(tags: Sequence[str], titulo: str = "") -> str:
     if "bienvenido seas" in t_norm:
         return "pentecostes_paloma"
     if "buen pastor" in t_norm:
-        return "oveja_perdida"  # dueño definitivo del Buen Pastor con la oveja al hombro
+        return "mi_buen_pastor"
 
     # 2. Fallback por tema litúrgico general (para futuras obras nuevas del catálogo)
     if any(k in joined for k in ("virgen", "maria", "rosa mistica", "carmen", "doncella", "salve", "magnificat")):
