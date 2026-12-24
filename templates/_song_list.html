@@ -1,7 +1,8 @@
 {% macro render_song_card(obra, idx, hint=None) %}
+    {% set _es_navidad_card = (tema_estacional == 'navidad') and ('Tiempos Litúrgicos: Navidad' in (obra.tags or [])) %}
     <div class="tarjeta-obra-wrapper">
         <a href="{{ url_for('ver_obra', slug=obra.slug, context=page_context, tag_name=tag_nombre or None, search=search_query or None, sort_by=sort_by or None, categoria=categoria or None) }}"
-           class="tarjeta-obra"
+           class="tarjeta-obra{% if _es_navidad_card %} tarjeta-obra-navidad{% endif %}"
            data-id="{{ obra.id }}"
            data-slug="{{ obra.slug }}"
            {% if obra.audio %}data-audio="{{ url_for('static', filename=obra.audio) }}"{% endif %}
@@ -13,7 +14,7 @@
                 <div class="info-tarjeta">
                     <div class="song-title-with-number">
                         <span class="song-number">{{ idx }}.</span>
-                        <h3>{{ obra.titulo }}</h3>
+                        <h3>{{ obra.titulo }}{% if _es_navidad_card %} <span class="navidad-inline-star" title="Canto de Navidad" aria-hidden="true">✦</span>{% endif %}</h3>
                     </div>
                     <p class="song-card-meta">
                         <span>{{ obra.musica }}</span>

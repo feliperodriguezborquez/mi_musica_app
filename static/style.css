@@ -8860,3 +8860,126 @@ body.season-navidad main.container {
         padding-left: 28px;
     }
 }
+
+/* Micro-detalles navideños repartidos por la página (solo activos durante la Octava de Navidad) */
+.season-navidad-snow {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 2;
+}
+.sn-flake {
+    position: absolute;
+    top: -24px;
+    font-size: 0.78rem;
+    color: rgba(153, 114, 18, 0.28);
+    user-select: none;
+    animation: navidadGentleFall linear infinite;
+}
+.sn-flake.sn-gold {
+    color: rgba(196, 152, 36, 0.34);
+    font-size: 0.68rem;
+}
+[data-theme="dark"] .sn-flake {
+    color: rgba(245, 238, 220, 0.24);
+}
+[data-theme="dark"] .sn-flake.sn-gold {
+    color: rgba(232, 196, 92, 0.36);
+}
+.sn-f1  { left: 4%;  animation-duration: 18s; animation-delay: -2s;  }
+.sn-f2  { left: 11%; animation-duration: 23s; animation-delay: -9s;  }
+.sn-f3  { left: 19%; animation-duration: 16s; animation-delay: -4s;  font-size: 1.1rem; }
+.sn-f4  { left: 28%; animation-duration: 25s; animation-delay: -13s; }
+.sn-f5  { left: 37%; animation-duration: 21s; animation-delay: -6s;  }
+.sn-f6  { left: 46%; animation-duration: 19s; animation-delay: -15s; font-size: 1.05rem; }
+.sn-f7  { left: 55%; animation-duration: 24s; animation-delay: -3s;  }
+.sn-f8  { left: 64%; animation-duration: 20s; animation-delay: -11s; }
+.sn-f9  { left: 73%; animation-duration: 17s; animation-delay: -7s;  font-size: 1.1rem; }
+.sn-f10 { left: 82%; animation-duration: 26s; animation-delay: -14s; }
+.sn-f11 { left: 90%; animation-duration: 22s; animation-delay: -5s;  }
+.sn-f12 { left: 96%; animation-duration: 18s; animation-delay: -10s; font-size: 1.05rem; }
+
+@keyframes navidadGentleFall {
+    0%   { transform: translate3d(0, -10px, 0) rotate(0deg); opacity: 0; }
+    10%  { opacity: 0.85; }
+    85%  { opacity: 0.65; }
+    100% { transform: translate3d(18px, 102vh, 0) rotate(180deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .season-navidad-snow { display: none; }
+}
+
+body.season-navidad .brand-mark {
+    position: relative;
+}
+.brand-navidad-star {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    pointer-events: none;
+    filter: drop-shadow(0 0 3px rgba(212, 167, 44, 0.55));
+    animation: navidadStarTwinkle 3.8s ease-in-out infinite;
+}
+body.season-navidad .catalog-hero-bar h2::after {
+    content: " ✦";
+    color: var(--color-principal);
+    font-size: 0.72em;
+    vertical-align: 0.14em;
+    opacity: 0.78;
+}
+.liturgia-featured-card.is-navidad::after {
+    content: "";
+    position: absolute;
+    inset: 6px;
+    border-radius: 12px;
+    border: 1px dashed rgba(184, 144, 32, 0.24);
+    pointer-events: none;
+}
+.lfc-holly-corner.lfc-holly-br {
+    top: auto;
+    left: auto;
+    right: -2px;
+    bottom: -4px;
+    opacity: 0.72;
+}
+.tarjeta-obra-navidad {
+    border-color: rgba(184, 144, 32, 0.34) !important;
+    background: linear-gradient(90deg, rgba(252, 248, 236, 0.75) 0%, var(--color-blanco) 42%) !important;
+}
+[data-theme="dark"] .tarjeta-obra-navidad {
+    border-color: rgba(217, 181, 74, 0.32) !important;
+    background: linear-gradient(90deg, rgba(46, 39, 25, 0.52) 0%, var(--color-blanco) 45%) !important;
+}
+.tarjeta-obra-navidad .song-card-seal {
+    border-color: rgba(184, 144, 32, 0.45);
+    box-shadow: 0 0 0 2px rgba(184, 144, 32, 0.08);
+}
+.navidad-inline-star {
+    color: var(--color-principal);
+    font-size: 0.78em;
+    margin-left: 3px;
+    vertical-align: 0.08em;
+}
+body.season-navidad .obra-hero-card,
+body.season-navidad .tarjeta-detalle-obra {
+    border-top: 2px solid rgba(184, 144, 32, 0.42);
+}
+.footer-navidad-divider {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    max-width: 240px;
+    margin: 0 auto 10px auto;
+    color: var(--color-principal);
+    opacity: 0.75;
+}
+.footer-navidad-divider span {
+    flex: 1 1 auto;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(184, 144, 32, 0.45), transparent);
+}
+.footer-holly-mini {
+    flex-shrink: 0;
+}

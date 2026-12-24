@@ -66,6 +66,22 @@
     </script>
 </head>
 <body{% if tema_estacional %} class="season-{{ tema_estacional }}"{% endif %}>
+    {% if tema_estacional == 'navidad' %}
+    <div class="season-navidad-snow" aria-hidden="true">
+        <span class="sn-flake sn-f1">❄</span>
+        <span class="sn-flake sn-f2 sn-gold">✦</span>
+        <span class="sn-flake sn-f3">·</span>
+        <span class="sn-flake sn-f4">❄</span>
+        <span class="sn-flake sn-f5 sn-gold">✧</span>
+        <span class="sn-flake sn-f6">·</span>
+        <span class="sn-flake sn-f7">❄</span>
+        <span class="sn-flake sn-f8 sn-gold">✦</span>
+        <span class="sn-flake sn-f9">·</span>
+        <span class="sn-flake sn-f10">❄</span>
+        <span class="sn-flake sn-f11 sn-gold">✧</span>
+        <span class="sn-flake sn-f12">·</span>
+    </div>
+    {% endif %}
     <header>
         {% if tema_estacional == 'navidad' %}
         <div class="season-navidad-ribbon" aria-hidden="true"></div>
@@ -73,6 +89,9 @@
         <nav class="container">
             <a href="{{ url_for('index') }}" class="brand-logo" aria-label="Mis Canciones — Felipe Rodríguez">
                 <span class="brand-mark" aria-hidden="true">
+                    {% if tema_estacional == 'navidad' %}
+                    <svg class="brand-navidad-star" viewBox="0 0 24 24" width="13" height="13" fill="#d4a72c" aria-hidden="true"><path d="M12 1L14.1 9.3L22.5 12L14.1 14.7L12 23L9.9 14.7L1.5 12L9.9 9.3Z"/></svg>
+                    {% endif %}
                     <svg class="brand-mark-svg" viewBox="0 0 40 40" width="40" height="40" fill="none" xmlns="http://www.w3.org/2000/svg">
                         <rect x="3.0" y="11.6" width="2.5" height="16.8" rx="1.1" fill="currentColor"/>
                         <circle cx="20.8" cy="20.0" r="11.4" stroke="currentColor" stroke-width="2.1"/>
@@ -212,10 +231,25 @@
                     <path d="M970 11 L962 17 M978 12 L972 19 M1112 13 L1118 20 M1124 12 L1131 18"/>
                 </g>
                 <!-- Bayas de acebo en los puntos de unión -->
-                <g fill="#9e2a2b" fill-opacity="0.72">
+                <g fill="#9e2a2b" fill-opacity="0.78">
                     <circle cx="297" cy="6" r="2.3"/><circle cx="303" cy="6" r="2.3"/><circle cx="300" cy="9.5" r="2.2"/>
                     <circle cx="597" cy="6" r="2.3"/><circle cx="603" cy="6" r="2.3"/><circle cx="600" cy="9.5" r="2.2"/>
                     <circle cx="897" cy="6" r="2.3"/><circle cx="903" cy="6" r="2.3"/><circle cx="900" cy="9.5" r="2.2"/>
+                </g>
+                <!-- Pequeñas esferas navideñas colgantes (oro y carmesí sobrio) -->
+                <g>
+                    <line x1="225" y1="12" x2="225" y2="19" stroke="#b89020" stroke-width="0.7" stroke-opacity="0.55"/>
+                    <circle cx="225" cy="22" r="3.4" fill="#9e2a2b" fill-opacity="0.74"/>
+                    <circle cx="223.9" cy="20.9" r="0.9" fill="#fdf8ee" fill-opacity="0.75"/>
+                    <line x1="525" y1="12" x2="525" y2="19" stroke="#b89020" stroke-width="0.7" stroke-opacity="0.55"/>
+                    <circle cx="525" cy="22" r="3.4" fill="#c99c28" fill-opacity="0.78"/>
+                    <circle cx="523.9" cy="20.9" r="0.9" fill="#fdf8ee" fill-opacity="0.75"/>
+                    <line x1="825" y1="12" x2="825" y2="19" stroke="#b89020" stroke-width="0.7" stroke-opacity="0.55"/>
+                    <circle cx="825" cy="22" r="3.4" fill="#9e2a2b" fill-opacity="0.74"/>
+                    <circle cx="823.9" cy="20.9" r="0.9" fill="#fdf8ee" fill-opacity="0.75"/>
+                    <line x1="1125" y1="12" x2="1125" y2="19" stroke="#b89020" stroke-width="0.7" stroke-opacity="0.55"/>
+                    <circle cx="1125" cy="22" r="3.4" fill="#c99c28" fill-opacity="0.78"/>
+                    <circle cx="1123.9" cy="20.9" r="0.9" fill="#fdf8ee" fill-opacity="0.75"/>
                 </g>
                 <!-- Estrellas doradas colgantes en el centro de cada arco -->
                 <g fill="#c99c28" stroke="#c99c28" stroke-width="0.7">
@@ -252,10 +286,25 @@
 
     <footer>
         {% if tema_estacional == 'navidad' %}
+        <div class="footer-navidad-divider" aria-hidden="true">
+            <span></span><svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M12 1L14.1 9.3L22.5 12L14.1 14.7L12 23L9.9 14.7L1.5 12L9.9 9.3Z"/></svg><span></span>
+        </div>
         <p class="footer-navidad-banner">
-            <span class="footer-navidad-star" aria-hidden="true">✦</span>
+            <svg class="footer-holly-mini" viewBox="0 0 28 18" width="22" height="14" fill="none" aria-hidden="true">
+                <path d="M12 9 C7 4, 3 5, 2 10 C6 13, 10 12, 12 9 Z" fill="#3c5933" fill-opacity="0.72"/>
+                <path d="M16 9 C21 4, 25 5, 26 10 C22 13, 18 12, 16 9 Z" fill="#3c5933" fill-opacity="0.72"/>
+                <circle cx="14" cy="9.5" r="2.1" fill="#9e2a2b"/>
+                <circle cx="12.2" cy="11.2" r="1.6" fill="#b33435"/>
+                <circle cx="15.8" cy="11.2" r="1.6" fill="#8c2324"/>
+            </svg>
             <span>Gloria a Dios en el cielo · Feliz Navidad</span>
-            <span class="footer-navidad-star" aria-hidden="true">✦</span>
+            <svg class="footer-holly-mini" viewBox="0 0 28 18" width="22" height="14" fill="none" aria-hidden="true">
+                <path d="M12 9 C7 4, 3 5, 2 10 C6 13, 10 12, 12 9 Z" fill="#3c5933" fill-opacity="0.72"/>
+                <path d="M16 9 C21 4, 25 5, 26 10 C22 13, 18 12, 16 9 Z" fill="#3c5933" fill-opacity="0.72"/>
+                <circle cx="14" cy="9.5" r="2.1" fill="#9e2a2b"/>
+                <circle cx="12.2" cy="11.2" r="1.6" fill="#b33435"/>
+                <circle cx="15.8" cy="11.2" r="1.6" fill="#8c2324"/>
+            </svg>
         </p>
         {% endif %}
         <p>&copy; Felipe Rodríguez | Última actualización: {{ last_update }}</p>
