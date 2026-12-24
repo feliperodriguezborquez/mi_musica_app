@@ -249,7 +249,7 @@
                 </div>
             </div>
             <div class="obra-hero-watermark" aria-hidden="true">
-                <img src="{{ url_for('static', filename=(obra | song_watermark_path)) }}" alt="" loading="eager" decoding="async">
+                <img src="{{ url_for('static', filename=(obra | song_watermark_path)) }}" class="{% if obra | song_watermark_is_fullcolor %}is-fullcolor{% endif %}" alt="" loading="eager" decoding="async">
             </div>
             </div>
 

@@ -19,6 +19,19 @@
     {% if destacado_liturgico and not search_query and categoria == 'todas' %}
     <section class="liturgia-featured-card{% if destacado_liturgico.tema_estacional %} is-{{ destacado_liturgico.tema_estacional }}{% endif %}{% if not destacado_liturgico.es_destacado %} is-subtle{% endif %}" aria-label="{{ destacado_liturgico.titulo }}">
         {% if destacado_liturgico.tema_estacional == 'navidad' %}
+        <div class="lfc-holly-corner" aria-hidden="true">
+            <svg viewBox="0 0 110 70" width="96" height="62" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M4 12 C24 10, 44 18, 64 34" stroke="#3c5933" stroke-width="1.6" stroke-linecap="round" stroke-opacity="0.72"/>
+                <path d="M10 11 L22 3 M18 13 L32 6 M28 16 L43 11 M38 20 L54 17 M48 25 L62 24" stroke="#3c5933" stroke-width="1.2" stroke-linecap="round" stroke-opacity="0.58"/>
+                <path d="M12 13 L18 24 M22 15 L26 28 M32 18 L34 32 M42 23 L42 36" stroke="#2f4a27" stroke-width="1.15" stroke-linecap="round" stroke-opacity="0.54"/>
+                <path d="M16 14 C8 22, 6 34, 15 44 C22 36, 26 26, 24 16 Z" fill="#3c5933" fill-opacity="0.22" stroke="#3c5933" stroke-width="1.1" stroke-opacity="0.65"/>
+                <path d="M26 16 C38 14, 48 20, 52 31 C40 31, 31 27, 26 16 Z" fill="#3c5933" fill-opacity="0.26" stroke="#3c5933" stroke-width="1.1" stroke-opacity="0.65"/>
+                <circle cx="24" cy="18" r="3.4" fill="#9e2a2b" fill-opacity="0.82"/>
+                <circle cx="30" cy="21" r="2.9" fill="#b33435" fill-opacity="0.78"/>
+                <circle cx="24" cy="24" r="2.7" fill="#8c2324" fill-opacity="0.80"/>
+                <circle cx="23.2" cy="17.1" r="0.8" fill="#fdf8ee" fill-opacity="0.8"/>
+            </svg>
+        </div>
         <div class="lfc-star-ornament" aria-hidden="true">
             <svg viewBox="0 0 120 120" width="110" height="110" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M60 6 L64.5 49 L106 60 L64.5 71 L60 114 L55.5 71 L14 60 L55.5 49 Z" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.2" stroke-opacity="0.45"/>
@@ -56,7 +69,7 @@
             {% for obra in destacado_liturgico.canciones %}
             <a href="{{ url_for('ver_obra', slug=obra.slug, context='tag', tag_name=destacado_liturgico.tag) }}" class="lfc-song-chip">
                 <span class="lfc-chip-seal" aria-hidden="true">
-                    <img src="{{ url_for('static', filename=(obra | song_watermark_path)) }}" alt="" loading="lazy" decoding="async">
+                    <img src="{{ url_for('static', filename=(obra | song_watermark_path)) }}" class="{% if obra | song_watermark_is_fullcolor %}is-fullcolor{% endif %}" alt="" loading="lazy" decoding="async">
                 </span>
                 <span class="lfc-chip-title">{{ obra.titulo }}</span>
             </a>

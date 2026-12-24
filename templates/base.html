@@ -198,6 +198,39 @@
                 {% endif %}
             </ul>
         </nav>
+        {% if tema_estacional == 'navidad' %}
+        <div class="season-navidad-garland" aria-hidden="true">
+            <svg class="garland-svg" viewBox="0 0 1200 34" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- Festones suaves de pino y guirnalda dorada -->
+                <path d="M0 2 Q150 22 300 4 Q450 22 600 4 Q750 22 900 4 Q1050 22 1200 2" fill="none" stroke="#3c5933" stroke-width="2.1" stroke-opacity="0.58"/>
+                <path d="M0 3 Q150 24 300 6 Q450 24 600 6 Q750 24 900 6 Q1050 24 1200 3" fill="none" stroke="#b89020" stroke-width="0.9" stroke-dasharray="3 6" stroke-opacity="0.55"/>
+                <!-- Ramitas de pino y bayas rojas sobrias en los arcos -->
+                <g stroke="#3c5933" stroke-width="1.2" stroke-linecap="round" stroke-opacity="0.52">
+                    <path d="M70 11 L62 17 M78 12 L72 19 M88 13 L84 20 M212 13 L218 20 M224 12 L231 18"/>
+                    <path d="M370 11 L362 17 M378 12 L372 19 M512 13 L518 20 M524 12 L531 18"/>
+                    <path d="M670 11 L662 17 M678 12 L672 19 M812 13 L818 20 M824 12 L831 18"/>
+                    <path d="M970 11 L962 17 M978 12 L972 19 M1112 13 L1118 20 M1124 12 L1131 18"/>
+                </g>
+                <!-- Bayas de acebo en los puntos de unión -->
+                <g fill="#9e2a2b" fill-opacity="0.72">
+                    <circle cx="297" cy="6" r="2.3"/><circle cx="303" cy="6" r="2.3"/><circle cx="300" cy="9.5" r="2.2"/>
+                    <circle cx="597" cy="6" r="2.3"/><circle cx="603" cy="6" r="2.3"/><circle cx="600" cy="9.5" r="2.2"/>
+                    <circle cx="897" cy="6" r="2.3"/><circle cx="903" cy="6" r="2.3"/><circle cx="900" cy="9.5" r="2.2"/>
+                </g>
+                <!-- Estrellas doradas colgantes en el centro de cada arco -->
+                <g fill="#c99c28" stroke="#c99c28" stroke-width="0.7">
+                    <line x1="150" y1="13" x2="150" y2="21" stroke-opacity="0.55"/>
+                    <path class="garland-star" d="M150 18 L151.6 22.8 L156.4 24.4 L151.6 26 L150 30.8 L148.4 26 L143.6 24.4 L148.4 22.8 Z" fill-opacity="0.86"/>
+                    <line x1="450" y1="13" x2="450" y2="21" stroke-opacity="0.55"/>
+                    <path class="garland-star garland-star-delay" d="M450 18 L451.6 22.8 L456.4 24.4 L451.6 26 L450 30.8 L448.4 26 L443.6 24.4 L448.4 22.8 Z" fill-opacity="0.86"/>
+                    <line x1="750" y1="13" x2="750" y2="21" stroke-opacity="0.55"/>
+                    <path class="garland-star" d="M750 18 L751.6 22.8 L756.4 24.4 L751.6 26 L750 30.8 L748.4 26 L743.6 24.4 L748.4 22.8 Z" fill-opacity="0.86"/>
+                    <line x1="1050" y1="13" x2="1050" y2="21" stroke-opacity="0.55"/>
+                    <path class="garland-star garland-star-delay" d="M1050 18 L1051.6 22.8 L1056.4 24.4 L1051.6 26 L1050 30.8 L1048.4 26 L1043.6 24.4 L1048.4 22.8 Z" fill-opacity="0.86"/>
+                </g>
+            </svg>
+        </div>
+        {% endif %}
     </header>
 
     <main class="container" id="pjax-container">
@@ -218,6 +251,13 @@
     </main>
 
     <footer>
+        {% if tema_estacional == 'navidad' %}
+        <p class="footer-navidad-banner">
+            <span class="footer-navidad-star" aria-hidden="true">✦</span>
+            <span>Gloria a Dios en el cielo · Feliz Navidad</span>
+            <span class="footer-navidad-star" aria-hidden="true">✦</span>
+        </p>
+        {% endif %}
         <p>&copy; Felipe Rodríguez | Última actualización: {{ last_update }}</p>
         <p>Código bajo Licencia MIT. Composiciones son propiedad exclusiva del autor.</p>
     </footer>

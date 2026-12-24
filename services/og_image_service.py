@@ -315,6 +315,27 @@ def _pick_watermark_kind(tags: Sequence[str], titulo: str = "") -> str:
     return "gregorian_ribbon"
 
 
+# Grabados ya migrados a cuadros clásicos a todo color (se renderizan con sus colores naturales de óleo, sin filtro dorado)
+FULL_COLOR_WATERMARKS = frozenset({
+    "a_maria",
+    "al_santisimo_visita",
+    "de_profundis",
+    "el_tesoro",
+    "eripe_me",
+    "hoy_nos_ha_nacido",
+    "la_esperanza",
+    "luz_de_navidad",
+    "oh_virginal_doncella",
+    "ojos_muertos",
+    "pastores_belen",
+    "pentecostes_paloma",
+    "san_francisco_javier",
+    "ven_senor_jesus",
+    "virgen_carmen",
+    "ya_no_temo",
+})
+
+
 def get_song_watermark_filename(obra) -> str:
     """Devuelve la ruta relativa en static/ del grabado PNG transparente para la obra."""
     tags = getattr(obra, "tags", None) or []
@@ -323,6 +344,13 @@ def get_song_watermark_filename(obra) -> str:
     if os.path.isfile(os.path.join(_WATERMARKS_DIR, f"{kind}.png")):
         return f"og_watermarks/{kind}.png"
     return "og_watermarks/gregorian_ribbon.png"
+
+
+def is_song_watermark_fullcolor(obra) -> bool:
+    """Indica si la ilustración actual de la obra es un cuadro clásico a todo color."""
+    tags = getattr(obra, "tags", None) or []
+    titulo = getattr(obra, "titulo", "") or ""
+    return _pick_watermark_kind(tags, titulo) in FULL_COLOR_WATERMARKS
 
 
 def _draw_thematic_watermark(
@@ -343,14 +371,18 @@ def _draw_thematic_watermark(
         nh = max(1, int(round(wm_img.height * scale)))
         resized = wm_img.resize((nw, nh), Image.Resampling.LANCZOS)
 
-        # Realzar saturación/riqueza del dorado y presencia de línea para lucir nítido al primer golpe de vista
-        rgb_part = resized.convert("RGB")
-        rgb_part = ImageEnhance.Color(rgb_part).enhance(1.32)
-        rgb_part = ImageEnhance.Brightness(rgb_part).enhance(0.89)
-        r_ch, g_ch, b_ch = rgb_part.split()
-        a_ch = resized.split()[3]
-        a_soft = a_ch.point(lambda v: min(255, int(v * alpha_scale)))
-        tinted = Image.merge("RGBA", (r_ch, g_ch, b_ch, a_soft))
+        if kind in FULL_COLOR_WATERMARKS:
+            # Cuadros clásicos a todo color: conservar pigmentos originales de óleo sin filtro dorado
+            tinted = resized
+        else:
+            # Realzar saturación/riqueza del dorado y presencia de línea para lucir nítido al primer golpe de vista
+            rgb_part = resized.convert("RGB")
+            rgb_part = ImageEnhance.Color(rgb_part).enhance(1.32)
+            rgb_part = ImageEnhance.Brightness(rgb_part).enhance(0.89)
+            r_ch, g_ch, b_ch = rgb_part.split()
+            a_ch = resized.split()[3]
+            a_soft = a_ch.point(lambda v: min(255, int(v * alpha_scale)))
+            tinted = Image.merge("RGBA", (r_ch, g_ch, b_ch, a_soft))
 
         px = int(round(cx - nw / 2.0))
         py = int(round(cy - nh / 2.0))

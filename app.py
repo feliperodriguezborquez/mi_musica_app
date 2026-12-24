@@ -119,7 +119,12 @@ from services.transpose_service import (
     extract_chord_sheet_from_pdf,
 )
 from services.score_sync_service import get_calibrated_score_timeline
-from services.og_image_service import build_song_og_png, render_catalog_og_png, get_song_watermark_filename
+from services.og_image_service import (
+    build_song_og_png,
+    render_catalog_og_png,
+    get_song_watermark_filename,
+    is_song_watermark_fullcolor,
+)
 from services.liturgy_service import (
     get_all_areas,
     get_subvistas_momento,
@@ -209,6 +214,12 @@ def safe_youtube_embed_filter(raw_val):
 def song_watermark_path_filter(obra):
     """Filtro de Jinja para obtener la ruta en static/ de la marca de agua de una obra."""
     return get_song_watermark_filename(obra)
+
+
+@app.template_filter('song_watermark_is_fullcolor')
+def song_watermark_is_fullcolor_filter(obra):
+    """Indica si la obra usa ya un cuadro clásico a todo color (sin filtro dorado CSS)."""
+    return is_song_watermark_fullcolor(obra)
 
 
 def generate_csrf_token() -> str:
