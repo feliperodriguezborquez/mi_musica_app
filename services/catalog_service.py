@@ -325,7 +325,8 @@ def get_playlist_songs_grouped(
     return ordered, []
 
 
-_VOCAL_KEYWORDS = ('soprano', 'alto', 'contralto', 'tenor', 'bajo', 'solista', 'trío', 'trio', 'coro', 'voz', 'voces')
+_VOCAL_KEYWORDS = ('soprano', 'alto', 'contralto', 'tenor', 'bajo', 'solista', 'trío', 'trio', 'coro', 'voz', 'voces', 'mujeres', 'hombres', 'barítono', 'baritono')
+_INSTRUMENT_OVERRIDE_KEYWORDS = ('eléctrico', 'electrico', 'contrabajo', 'saxofón', 'saxofon', 'flauta', 'clarinete', 'trombón', 'trombon', 'trompeta')
 
 
 def classify_song_downloads(obra: Cancion) -> Dict[str, Any]:
@@ -389,8 +390,9 @@ def classify_song_downloads(obra: Cancion) -> Dict[str, Any]:
         if norm_lower.startswith('particella'):
             short_label = re.sub(r'^particella\s+', '', nombre, flags=re.IGNORECASE)
             short_label = re.sub(r'\s*\(pdf\)\s*$', '', short_label, flags=re.IGNORECASE).strip()
-            # 'Bajo Eléctrico' es instrumento aunque contenga la palabra 'bajo'
-            is_vocal = any(k in short_label.lower() for k in _VOCAL_KEYWORDS) and 'eléctrico' not in short_label.lower() and 'electrico' not in short_label.lower()
+            # 'Bajo Eléctrico', 'Contrabajos' y 'Saxofón Alto/Tenor' son instrumentos aunque contengan palabras vocales
+            lbl_low = short_label.lower()
+            is_vocal = any(k in lbl_low for k in _VOCAL_KEYWORDS) and not any(k in lbl_low for k in _INSTRUMENT_OVERRIDE_KEYWORDS)
             item = {
                 'nombre': short_label,
                 'nombre_completo': nombre,

@@ -110,6 +110,8 @@ from services.calendar_service import (
     get_liturgical_day,
     match_songs_for_day,
     get_upcoming_highlights,
+    get_seasonal_theme,
+    get_featured_playlist_for_day,
 )
 from services.transpose_service import (
     get_transposed_musicxml,
@@ -239,11 +241,13 @@ def inject_globals():
         except Exception:
             _CSS_VERSION_CACHE = "1"
     liturgia_hoy = get_liturgical_day() if FEATURES.get('calendario_liturgico', True) else None
+    tema_estacional = get_seasonal_theme() if FEATURES.get('calendario_liturgico', True) else None
     return dict(
         last_update=_BUILD_DATE_CACHE,
         css_version=_CSS_VERSION_CACHE,
         FEATURES=FEATURES,
         liturgia_hoy=liturgia_hoy,
+        tema_estacional=tema_estacional,
         csrf_token=generate_csrf_token,
     )
 
@@ -448,6 +452,10 @@ def index():
         sort_by=sort_by,
         categoria=categoria,
     )
+    destacado_liturgico = None
+    if FEATURES.get('calendario_liturgico', True) and not search_query and categoria == 'todas':
+        destacado_liturgico = get_featured_playlist_for_day(get_liturgical_day(), sorted_songs)
+
     return render_template(
         'index.html',
         composiciones=sorted_songs,
@@ -457,6 +465,7 @@ def index():
         page_context='index',
         sort_by=sort_by,
         categoria=categoria,
+        destacado_liturgico=destacado_liturgico,
     )
 
 

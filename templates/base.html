@@ -65,8 +65,11 @@
         })();
     </script>
 </head>
-<body>
+<body{% if tema_estacional %} class="season-{{ tema_estacional }}"{% endif %}>
     <header>
+        {% if tema_estacional == 'navidad' %}
+        <div class="season-navidad-ribbon" aria-hidden="true"></div>
+        {% endif %}
         <nav class="container">
             <a href="{{ url_for('index') }}" class="brand-logo" aria-label="Mis Canciones — Felipe Rodríguez">
                 <span class="brand-mark" aria-hidden="true">

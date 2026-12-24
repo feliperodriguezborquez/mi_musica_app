@@ -8587,3 +8587,183 @@ main,
         display: none;
     }
 }
+
+/* ============================================================
+   TARJETA RECOMENDADA LITÚRGICA AUTOMÁTICA + MOTIVOS DE NAVIDAD (OCTAVA)
+   ============================================================ */
+.season-navidad-ribbon {
+    height: 3px;
+    width: 100%;
+    background: linear-gradient(90deg, #3c5933 0%, #b89020 35%, #d9b54a 50%, #b89020 65%, #3c5933 100%);
+    opacity: 0.92;
+}
+body.season-navidad .brand-subtitle::after {
+    content: " ✦ Feliz Navidad";
+    color: var(--color-principal);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}
+.liturgia-featured-card {
+    position: relative;
+    overflow: hidden;
+    margin: 0 0 18px 0;
+    padding: 18px 22px;
+    border-radius: 16px;
+    background: var(--color-blanco);
+    border: 1px solid var(--color-olivo-borde, rgba(60, 89, 51, 0.24));
+    box-shadow: 0 4px 18px rgba(45, 43, 41, 0.04);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+.liturgia-featured-card.is-navidad {
+    background: linear-gradient(135deg, rgba(252, 248, 238, 0.98) 0%, rgba(246, 238, 217, 0.72) 58%, rgba(238, 243, 234, 0.78) 100%);
+    border-color: rgba(184, 144, 32, 0.42);
+    box-shadow: 0 6px 22px rgba(184, 144, 32, 0.09);
+}
+[data-theme="dark"] .liturgia-featured-card.is-navidad {
+    background: linear-gradient(135deg, rgba(36, 32, 25, 0.96) 0%, rgba(44, 37, 24, 0.92) 60%, rgba(28, 36, 27, 0.92) 100%);
+    border-color: rgba(217, 181, 74, 0.34);
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.28);
+}
+.liturgia-featured-card.is-subtle {
+    padding: 14px 18px;
+    gap: 10px;
+}
+.lfc-star-ornament {
+    position: absolute;
+    top: -10px;
+    right: 12px;
+    color: var(--color-principal);
+    pointer-events: none;
+    user-select: none;
+    opacity: 0.78;
+}
+.lfc-top-row {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+.lfc-copy {
+    min-width: 0;
+    flex: 1 1 320px;
+}
+.lfc-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--color-olivo);
+    margin-bottom: 4px;
+}
+.liturgia-featured-card.is-navidad .lfc-kicker {
+    color: var(--color-principal);
+}
+.lfc-kicker-star {
+    flex-shrink: 0;
+}
+.lfc-title {
+    margin: 0 0 3px 0;
+    font-family: var(--fuente-serif, 'EB Garamond', Georgia, serif);
+    font-size: 1.38rem;
+    line-height: 1.2;
+    color: var(--color-texto);
+}
+.lfc-subtitle {
+    margin: 0;
+    font-size: 0.89rem;
+    color: var(--color-texto-secundario);
+    line-height: 1.4;
+}
+.lfc-actions {
+    flex: 0 0 auto;
+}
+.lfc-cta-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 16px;
+    border-radius: 999px;
+    background: var(--color-principal);
+    color: #ffffff !important;
+    text-decoration: none;
+    font-size: 0.86rem;
+    font-weight: 600;
+    box-shadow: 0 3px 10px rgba(153, 114, 18, 0.22);
+    transition: transform 0.16s ease, filter 0.16s ease, box-shadow 0.16s ease;
+}
+.lfc-cta-btn:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.06);
+    box-shadow: 0 5px 14px rgba(153, 114, 18, 0.30);
+}
+.lfc-songs-row {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 9px;
+}
+.lfc-song-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 12px 5px 6px;
+    border-radius: 999px;
+    background: var(--color-blanco);
+    border: 1px solid var(--color-borde);
+    color: var(--color-texto);
+    text-decoration: none;
+    font-size: 0.83rem;
+    font-weight: 500;
+    transition: border-color 0.16s ease, transform 0.16s ease, background-color 0.16s ease;
+}
+.lfc-song-chip:hover {
+    border-color: var(--color-principal);
+    transform: translateY(-1px);
+}
+.lfc-chip-seal {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--color-fondo-secundario);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px;
+    overflow: hidden;
+    flex-shrink: 0;
+}
+.lfc-chip-seal img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    opacity: var(--wm-seal-opacity);
+    filter: var(--wm-seal-filter);
+}
+@media (max-width: 640px) {
+    .liturgia-featured-card {
+        padding: 15px 15px;
+    }
+    .lfc-title {
+        font-size: 1.2rem;
+    }
+    .lfc-cta-btn {
+        width: 100%;
+        justify-content: center;
+    }
+    .lfc-actions {
+        width: 100%;
+    }
+    .lfc-star-ornament {
+        opacity: 0.38;
+        right: -8px;
+    }
+}

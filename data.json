@@ -130,7 +130,33 @@
                     "text": "Amén."
                 }
             ]
-        }
+        },
+        "descargas": [
+            {
+                "nombre": "Partitura General Completa (PDF)",
+                "archivo": "media/¡Oh Bienvenido Seas!.pdf"
+            },
+            {
+                "nombre": "Particella Soprano (PDF)",
+                "archivo": "media/¡Oh Bienvenido Seas!-Soprano.pdf"
+            },
+            {
+                "nombre": "Particella Alto (PDF)",
+                "archivo": "media/¡Oh Bienvenido Seas!-Alto.pdf"
+            },
+            {
+                "nombre": "Particella Tenor (PDF)",
+                "archivo": "media/¡Oh Bienvenido Seas!-Tenor.pdf"
+            },
+            {
+                "nombre": "Particella Bajo (PDF)",
+                "archivo": "media/¡Oh Bienvenido Seas!-Bajo.pdf"
+            },
+            {
+                "nombre": "Particella Órgano (PDF)",
+                "archivo": "media/¡Oh Bienvenido Seas!-Órgano.pdf"
+            }
+        ]
     },
     {
         "id": 2,
@@ -313,7 +339,57 @@
                     "text": "Estén tus oídos atentos a la voz de mi súplica!"
                 }
             ]
-        }
+        },
+        "descargas": [
+            {
+                "nombre": "Partitura General Completa (PDF)",
+                "archivo": "media/De Profundis.pdf"
+            },
+            {
+                "nombre": "Particella Soprano (PDF)",
+                "archivo": "media/De Profundis-Soprano.pdf"
+            },
+            {
+                "nombre": "Particella Alto (PDF)",
+                "archivo": "media/De Profundis-Alto.pdf"
+            },
+            {
+                "nombre": "Particella Tenor (PDF)",
+                "archivo": "media/De Profundis-Tenor.pdf"
+            },
+            {
+                "nombre": "Particella Bajo (PDF)",
+                "archivo": "media/De Profundis-Bajo.pdf"
+            },
+            {
+                "nombre": "Particella Hombre Solista (PDF)",
+                "archivo": "media/De Profundis-Hombre_Solista.pdf"
+            },
+            {
+                "nombre": "Particella Oboe (PDF)",
+                "archivo": "media/De Profundis-Oboe.pdf"
+            },
+            {
+                "nombre": "Particella Guitarra (PDF)",
+                "archivo": "media/De Profundis-Guitarra.pdf"
+            },
+            {
+                "nombre": "Particella Violín I (PDF)",
+                "archivo": "media/De Profundis-Violín_I.pdf"
+            },
+            {
+                "nombre": "Particella Violín II (PDF)",
+                "archivo": "media/De Profundis-Violín_II.pdf"
+            },
+            {
+                "nombre": "Particella Viola (PDF)",
+                "archivo": "media/De Profundis-Viola.pdf"
+            },
+            {
+                "nombre": "Particella Cello (PDF)",
+                "archivo": "media/De Profundis-Cello.pdf"
+            }
+        ]
     },
     {
         "id": 3,
@@ -443,7 +519,33 @@
                     "text": "Ten piedad."
                 }
             ]
-        }
+        },
+        "descargas": [
+            {
+                "nombre": "Partitura General Completa (PDF)",
+                "archivo": "media/Kyrie.pdf"
+            },
+            {
+                "nombre": "Particella Soprano (PDF)",
+                "archivo": "media/Kyrie-Soprano.pdf"
+            },
+            {
+                "nombre": "Particella Alto (PDF)",
+                "archivo": "media/Kyrie-Alto.pdf"
+            },
+            {
+                "nombre": "Particella Tenor (PDF)",
+                "archivo": "media/Kyrie-Tenor.pdf"
+            },
+            {
+                "nombre": "Particella Bajo (PDF)",
+                "archivo": "media/Kyrie-Bajo.pdf"
+            },
+            {
+                "nombre": "Particella Órgano (PDF)",
+                "archivo": "media/Kyrie-Órgano.pdf"
+            }
+        ]
     },
     {
         "id": 4,
@@ -565,7 +667,61 @@
                     "text": "Dios del universo es el Señor."
                 }
             ]
-        }
+        },
+        "descargas": [
+            {
+                "nombre": "Partitura General Completa (PDF)",
+                "archivo": "media/Santo.pdf"
+            },
+            {
+                "nombre": "Particella Soprano (PDF)",
+                "archivo": "media/Santo-Soprano.pdf"
+            },
+            {
+                "nombre": "Particella Alto (PDF)",
+                "archivo": "media/Santo-Alto.pdf"
+            },
+            {
+                "nombre": "Particella Tenor (PDF)",
+                "archivo": "media/Santo-Tenor.pdf"
+            },
+            {
+                "nombre": "Particella Bajo (PDF)",
+                "archivo": "media/Santo-Bajo.pdf"
+            },
+            {
+                "nombre": "Particella Tenor Solista (PDF)",
+                "archivo": "media/Santo-Tenor_Solista.pdf"
+            },
+            {
+                "nombre": "Particella Flauta 1 (PDF)",
+                "archivo": "media/Santo-Flauta_1.pdf"
+            },
+            {
+                "nombre": "Particella Flauta 2 (PDF)",
+                "archivo": "media/Santo-Flauta_2.pdf"
+            },
+            {
+                "nombre": "Particella Pandero (PDF)",
+                "archivo": "media/Santo-Pandero.pdf"
+            },
+            {
+                "nombre": "Particella Guitarra 1 (PDF)",
+                "archivo": "media/Santo-Guitarra_1.pdf"
+            },
+            {
+                "nombre": "Particella Guitarra 2 (PDF)",
+                "archivo": "media/Santo-Guitarra_2.pdf"
+            },
+            {
+                "nombre": "Particella Violonchelo (PDF)",
+                "archivo": "media/Santo-Violonchelo.pdf"
+            },
+            {
+                "nombre": "Particella Contrabajo (PDF)",
+                "archivo": "media/Santo-Contrabajo.pdf"
+            }
+        ]
     },
     {
         "id": 5,
@@ -655,7 +811,53 @@
                     "text": "Ten piedad de nosotros."
                 }
             ]
-        }
+        },
+        "descargas": [
+            {
+                "nombre": "Partitura General Completa (PDF)",
+                "archivo": "media/Señor, ten Piedad.pdf"
+            },
+            {
+                "nombre": "Particella Soprano (PDF)",
+                "archivo": "media/Señor, ten Piedad-Soprano.pdf"
+            },
+            {
+                "nombre": "Particella Alto (PDF)",
+                "archivo": "media/Señor, ten Piedad-Alto.pdf"
+            },
+            {
+                "nombre": "Particella Tenor (PDF)",
+                "archivo": "media/Señor, ten Piedad-Tenor.pdf"
+            },
+            {
+                "nombre": "Particella Bajo (PDF)",
+                "archivo": "media/Señor, ten Piedad-Bajo.pdf"
+            },
+            {
+                "nombre": "Particella Quena 1 (PDF)",
+                "archivo": "media/Señor, ten Piedad-Quena_1.pdf"
+            },
+            {
+                "nombre": "Particella Quena 2 (PDF)",
+                "archivo": "media/Señor, ten Piedad-Quena_2.pdf"
+            },
+            {
+                "nombre": "Particella Zampoñas (PDF)",
+                "archivo": "media/Señor, ten Piedad-Zampoñas.pdf"
+            },
+            {
+                "nombre": "Particella Bombo (PDF)",
+                "archivo": "media/Señor, ten Piedad-Bombo.pdf"
+            },
+            {
+                "nombre": "Particella Guitarra (PDF)",
+                "archivo": "media/Señor, ten Piedad-Guitarra.pdf"
+            },
+            {
+                "nombre": "Particella Charango (PDF)",
+                "archivo": "media/Señor, ten Piedad-Charango.pdf"
+            }
+        ]
     },
     {
         "id": 6,
@@ -3128,7 +3330,49 @@
                     "text": "Danos la paz"
                 }
             ]
-        }
+        },
+        "descargas": [
+            {
+                "nombre": "Partitura General Completa (PDF)",
+                "archivo": "media/Cordero Nortino.pdf"
+            },
+            {
+                "nombre": "Particella Soprano (PDF)",
+                "archivo": "media/Cordero Nortino-Soprano.pdf"
+            },
+            {
+                "nombre": "Particella Alto (PDF)",
+                "archivo": "media/Cordero Nortino-Alto.pdf"
+            },
+            {
+                "nombre": "Particella Tenor (PDF)",
+                "archivo": "media/Cordero Nortino-Tenor.pdf"
+            },
+            {
+                "nombre": "Particella Bajo (PDF)",
+                "archivo": "media/Cordero Nortino-Bajo.pdf"
+            },
+            {
+                "nombre": "Particella Quena 1 (PDF)",
+                "archivo": "media/Cordero Nortino-Quena_1.pdf"
+            },
+            {
+                "nombre": "Particella Quena 2 (PDF)",
+                "archivo": "media/Cordero Nortino-Quena_2.pdf"
+            },
+            {
+                "nombre": "Particella Bombo (PDF)",
+                "archivo": "media/Cordero Nortino-Bombo.pdf"
+            },
+            {
+                "nombre": "Particella Guitarra (PDF)",
+                "archivo": "media/Cordero Nortino-Guitarra.pdf"
+            },
+            {
+                "nombre": "Particella Charango (PDF)",
+                "archivo": "media/Cordero Nortino-Charango.pdf"
+            }
+        ]
     },
     {
         "id": 26,
@@ -3299,7 +3543,53 @@
                     "text": "Hemos pecado."
                 }
             ]
-        }
+        },
+        "descargas": [
+            {
+                "nombre": "Partitura General Completa (PDF)",
+                "archivo": "media/Miserere.pdf"
+            },
+            {
+                "nombre": "Particella Soprano (PDF)",
+                "archivo": "media/Miserere-Soprano.pdf"
+            },
+            {
+                "nombre": "Particella Alto (PDF)",
+                "archivo": "media/Miserere-Alto.pdf"
+            },
+            {
+                "nombre": "Particella Tenor (PDF)",
+                "archivo": "media/Miserere-Tenor.pdf"
+            },
+            {
+                "nombre": "Particella Bajo (PDF)",
+                "archivo": "media/Miserere-Bajo.pdf"
+            },
+            {
+                "nombre": "Particella Hombres (PDF)",
+                "archivo": "media/Miserere-Hombres.pdf"
+            },
+            {
+                "nombre": "Particella Violines 1 (PDF)",
+                "archivo": "media/Miserere-Violines_1.pdf"
+            },
+            {
+                "nombre": "Particella Violines 2 (PDF)",
+                "archivo": "media/Miserere-Violines_2.pdf"
+            },
+            {
+                "nombre": "Particella Violas (PDF)",
+                "archivo": "media/Miserere-Violas.pdf"
+            },
+            {
+                "nombre": "Particella Violonchelos (PDF)",
+                "archivo": "media/Miserere-Violonchelos.pdf"
+            },
+            {
+                "nombre": "Particella Contrabajos (PDF)",
+                "archivo": "media/Miserere-Contrabajos.pdf"
+            }
+        ]
     },
     {
         "id": 27,
@@ -4353,6 +4643,26 @@
             {
                 "nombre": "Particella Contrabajos (PDF)",
                 "archivo": "media/Himno a la Virgen del Carmen-Contrabajos.pdf"
+            },
+            {
+                "nombre": "Particella Soprano (PDF)",
+                "archivo": "media/Himno a la Virgen del Carmen-Soprano.pdf"
+            },
+            {
+                "nombre": "Particella Alto (PDF)",
+                "archivo": "media/Himno a la Virgen del Carmen-Alto.pdf"
+            },
+            {
+                "nombre": "Particella Tenor (PDF)",
+                "archivo": "media/Himno a la Virgen del Carmen-Tenor.pdf"
+            },
+            {
+                "nombre": "Particella Bajo (PDF)",
+                "archivo": "media/Himno a la Virgen del Carmen-Bajo.pdf"
+            },
+            {
+                "nombre": "Particella Órgano (PDF)",
+                "archivo": "media/Himno a la Virgen del Carmen-Órgano.pdf"
             }
         ],
         "letras": {
@@ -4618,7 +4928,53 @@
                     "text": "Pues me refugio en ti."
                 }
             ]
-        }
+        },
+        "descargas": [
+            {
+                "nombre": "Partitura General Completa (PDF)",
+                "archivo": "media/Eripe Me.pdf"
+            },
+            {
+                "nombre": "Particella Soprano (PDF)",
+                "archivo": "media/Eripe Me-Soprano.pdf"
+            },
+            {
+                "nombre": "Particella Alto (PDF)",
+                "archivo": "media/Eripe Me-Alto.pdf"
+            },
+            {
+                "nombre": "Particella Tenor (PDF)",
+                "archivo": "media/Eripe Me-Tenor.pdf"
+            },
+            {
+                "nombre": "Particella Bajo (PDF)",
+                "archivo": "media/Eripe Me-Bajo.pdf"
+            },
+            {
+                "nombre": "Particella Mujeres (PDF)",
+                "archivo": "media/Eripe Me-Mujeres.pdf"
+            },
+            {
+                "nombre": "Particella Violines 1 (PDF)",
+                "archivo": "media/Eripe Me-Violines_1.pdf"
+            },
+            {
+                "nombre": "Particella Violines 2 (PDF)",
+                "archivo": "media/Eripe Me-Violines_2.pdf"
+            },
+            {
+                "nombre": "Particella Violas (PDF)",
+                "archivo": "media/Eripe Me-Violas.pdf"
+            },
+            {
+                "nombre": "Particella Violonchelos (PDF)",
+                "archivo": "media/Eripe Me-Violonchelos.pdf"
+            },
+            {
+                "nombre": "Particella Contrabajos (PDF)",
+                "archivo": "media/Eripe Me-Contrabajos.pdf"
+            }
+        ]
     },
     {
         "id": 36,

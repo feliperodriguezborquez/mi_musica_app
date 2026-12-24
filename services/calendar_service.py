@@ -1191,3 +1191,232 @@ def get_upcoming_highlights(from_date: Optional[datetime.date] = None, days_ahea
             if len(highlights) >= limit:
                 break
     return highlights
+
+
+def get_seasonal_theme(target_date: Optional[datetime.date] = None) -> Optional[str]:
+    """
+    Devuelve el identificador de motivo visual estacional activo para la fecha en Chile.
+    Actualmente activa 'navidad' de forma automática durante Nochebuena y toda la Octava de Navidad (24 dic – 1 ene).
+    """
+    d = target_date or get_chile_today()
+    if (d.month == 12 and d.day >= 24) or (d.month == 1 and d.day == 1):
+        return "navidad"
+    return None
+
+
+def get_featured_playlist_for_day(
+    day_info: Dict[str, Any],
+    all_songs: List[Any],
+    target_date: Optional[datetime.date] = None,
+) -> Optional[Dict[str, Any]]:
+    """
+    Elige automáticamente la playlist recomendada del catálogo para el tiempo litúrgico,
+    octava o fiesta del día (Nochebuena/Navidad, Semana Santa, Pascua, Pentecostés,
+    Corpus Christi, Fiestas Marianas / Mes de María, Cuaresma, Adviento, Santos, etc.).
+    """
+    if not day_info or not all_songs:
+        return None
+
+    d = target_date or datetime.date.fromisoformat(day_info["fecha"])
+    tiempo = day_info.get("tiempo") or ""
+    grado_low = (day_info.get("grado") or "").lower()
+    titulo_dia = day_info.get("titulo") or ""
+    titulo_low = unidecode(titulo_dia.lower())
+    match_tags = set(day_info.get("match_tags") or [])
+    tema_estacional = get_seasonal_theme(d)
+
+    def songs_with_tag(tag_name: str) -> List[Any]:
+        return [
+            s for s in all_songs
+            if any(t == tag_name or t.startswith(tag_name + ":") for t in (s.tags or []))
+        ]
+
+    # 1. Nochebuena (24 dic), Octava de Navidad (25 dic – 1 ene) y Tiempo de Navidad
+    if (d.month == 12 and d.day == 24) or tiempo == "Navidad":
+        nav_songs = songs_with_tag("Tiempos Litúrgicos: Navidad")
+        if nav_songs:
+            if d.month == 12 and d.day == 24:
+                kicker = "Nochebuena · Vigilia de Navidad"
+                sub = "Cantos para preparar y celebrar el nacimiento del Señor en esta Nochebuena."
+            elif (d.month == 12 and d.day >= 25) or (d.month == 1 and d.day == 1):
+                kicker = "Octava de Navidad"
+                sub = "Repertorio navideño para celebrar al Señor durante toda la Octava de Navidad."
+            else:
+                kicker = "Tiempo de Navidad"
+                sub = "Cantos del Tiempo de Navidad para la liturgia y la oración."
+            return {
+                "kicker": kicker,
+                "titulo": "Playlist recomendada · Navidad",
+                "subtitulo": sub,
+                "tag": "Tiempos Litúrgicos: Navidad",
+                "cta": "Abrir playlist de Navidad",
+                "canciones": nav_songs[:4],
+                "total_canciones": len(nav_songs),
+                "es_destacado": True,
+                "tema_estacional": tema_estacional,
+                "color_hex": "#b89020",
+            }
+
+    # 2. Semana Santa (Domingo de Ramos a Sábado Santo)
+    if tiempo == "Semana Santa":
+        ss_songs = songs_with_tag("Tiempos Litúrgicos: Semana Santa")
+        if ss_songs:
+            return {
+                "kicker": "Semana Santa",
+                "titulo": "Playlist recomendada · Semana Santa",
+                "subtitulo": "Himnos para acompañar la Pasión y el Triduo Pascual del Señor.",
+                "tag": "Tiempos Litúrgicos: Semana Santa",
+                "cta": "Abrir playlist de Semana Santa",
+                "canciones": ss_songs[:4],
+                "total_canciones": len(ss_songs),
+                "es_destacado": True,
+                "tema_estacional": None,
+                "color_hex": day_info["color"]["hex"],
+            }
+
+    # 3. Pentecostés (domingo y solemnidad)
+    if "pentecostes" in titulo_low or "Solemnidades y Fiestas: Pentecostés" in match_tags:
+        es_songs = songs_with_tag("Espíritu Santo")
+        if es_songs:
+            return {
+                "kicker": "Solemnidad de Pentecostés",
+                "titulo": "Playlist recomendada · Espíritu Santo",
+                "subtitulo": "Himnos de invocación y alabanza al Espíritu Santo para Pentecostés.",
+                "tag": "Espíritu Santo",
+                "cta": "Abrir playlist del Espíritu Santo",
+                "canciones": es_songs[:4],
+                "total_canciones": len(es_songs),
+                "es_destacado": True,
+                "tema_estacional": None,
+                "color_hex": "#b02a2a",
+            }
+
+    # 4. Corpus Christi / Fiestas Eucarísticas
+    if "cuerpo y la sangre" in titulo_low or "corpus christi" in titulo_low or "sagrado corazon" in titulo_low:
+        euc_songs = songs_with_tag("Adoración Eucarística")
+        if euc_songs:
+            return {
+                "kicker": titulo_dia,
+                "titulo": "Playlist recomendada · Adoración Eucarística",
+                "subtitulo": "Cantos de adoración y visita al Santísimo Sacramento.",
+                "tag": "Adoración Eucarística",
+                "cta": "Abrir playlist Eucarística",
+                "canciones": euc_songs[:4],
+                "total_canciones": len(euc_songs),
+                "es_destacado": True,
+                "tema_estacional": None,
+                "color_hex": "#b89020",
+            }
+
+    # 5. Pascua y Octava de Pascua
+    if tiempo == "Pascua":
+        pas_songs = songs_with_tag("Tiempos Litúrgicos: Pascua")
+        if pas_songs:
+            es_octava = "octava" in grado_low or "resurreccion" in titulo_low
+            return {
+                "kicker": "Octava de Pascua" if es_octava else "Tiempo Pascual",
+                "titulo": "Playlist recomendada · Pascua",
+                "subtitulo": "Cantos pascuales para celebrar la Resurrección del Señor.",
+                "tag": "Tiempos Litúrgicos: Pascua",
+                "cta": "Abrir playlist de Pascua",
+                "canciones": pas_songs[:4],
+                "total_canciones": len(pas_songs),
+                "es_destacado": True,
+                "tema_estacional": None,
+                "color_hex": "#b89020",
+            }
+
+    # 6. Solemnidades y Fiestas Marianas (Virgen del Carmen, Asunción, Inmaculada, Anunciación...) o Mes de María
+    es_fiesta_mariana = ("Virgen María" in match_tags) and any(
+        w in grado_low for w in ("solemnidad", "fiesta")
+    )
+    if es_fiesta_mariana or day_info.get("mes_de_maria_chile"):
+        mar_songs = songs_with_tag("Virgen María")
+        if mar_songs:
+            kicker = titulo_dia if es_fiesta_mariana else "Mes de María en Chile"
+            sub = (
+                "Cantos e himnos a la Virgen María para celebrar su fiesta."
+                if es_fiesta_mariana
+                else "Repertorio mariano recomendado durante el Mes de María (8 nov – 8 dic)."
+            )
+            return {
+                "kicker": kicker,
+                "titulo": "Playlist recomendada · Virgen María",
+                "subtitulo": sub,
+                "tag": "Virgen María",
+                "cta": "Abrir playlist Mariana",
+                "canciones": mar_songs[:4],
+                "total_canciones": len(mar_songs),
+                "es_destacado": True,
+                "tema_estacional": None,
+                "color_hex": "#b89020",
+            }
+
+    # 7. Cuaresma
+    if tiempo == "Cuaresma":
+        cua_songs = songs_with_tag("Tiempos Litúrgicos: Cuaresma")
+        if cua_songs:
+            return {
+                "kicker": "Tiempo de Cuaresma",
+                "titulo": "Playlist recomendada · Cuaresma",
+                "subtitulo": "Salmos penitenciales e himnos para el camino cuaresmal.",
+                "tag": "Tiempos Litúrgicos: Cuaresma",
+                "cta": "Abrir playlist de Cuaresma",
+                "canciones": cua_songs[:4],
+                "total_canciones": len(cua_songs),
+                "es_destacado": True,
+                "tema_estacional": None,
+                "color_hex": "#6b3fa0",
+            }
+
+    # 8. Adviento (cuando no aplica Mes de María o ya pasado el 8 dic)
+    if tiempo == "Adviento":
+        adv_songs = songs_with_tag("Tiempos Litúrgicos: Adviento")
+        if adv_songs:
+            return {
+                "kicker": "Tiempo de Adviento",
+                "titulo": "Playlist recomendada · Adviento",
+                "subtitulo": "Cantos de esperanza y espera vigilante para el Adviento.",
+                "tag": "Tiempos Litúrgicos: Adviento",
+                "cta": "Abrir playlist de Adviento",
+                "canciones": adv_songs[:4],
+                "total_canciones": len(adv_songs),
+                "es_destacado": True,
+                "tema_estacional": None,
+                "color_hex": "#6b3fa0",
+            }
+
+    # 9. San Francisco Javier (3 dic) o Solemnidad de Todos los Santos (1 nov)
+    if (d.month == 12 and d.day == 3) or (d.month == 11 and d.day == 1):
+        san_songs = songs_with_tag("Santos")
+        if san_songs:
+            return {
+                "kicker": titulo_dia,
+                "titulo": "Playlist recomendada · Santos",
+                "subtitulo": "Cantos dedicados a los santos en esta celebración.",
+                "tag": "Santos",
+                "cta": "Abrir playlist de Santos",
+                "canciones": san_songs[:4],
+                "total_canciones": len(san_songs),
+                "es_destacado": True,
+                "tema_estacional": None,
+                "color_hex": day_info["color"]["hex"],
+            }
+
+    # 10. Tiempo Ordinario: acceso discreto a la playlist del Tiempo Ordinario / Liturgia de las Horas
+    ord_songs = songs_with_tag("Tiempos Litúrgicos: Tiempo Ordinario")
+    if ord_songs:
+        return {
+            "kicker": f"Tiempo Ordinario · {titulo_dia}",
+            "titulo": "Playlist sugerida · Tiempo Ordinario",
+            "subtitulo": "Cantos para las celebraciones del Tiempo Ordinario.",
+            "tag": "Tiempos Litúrgicos: Tiempo Ordinario",
+            "cta": "Abrir playlist",
+            "canciones": ord_songs[:4],
+            "total_canciones": len(ord_songs),
+            "es_destacado": False,
+            "tema_estacional": None,
+            "color_hex": "#2e7d47",
+        }
+
+    return None

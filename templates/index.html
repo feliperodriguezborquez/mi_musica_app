@@ -16,6 +16,56 @@
         {% endif %}
     </div>
 
+    {% if destacado_liturgico and not search_query and categoria == 'todas' %}
+    <section class="liturgia-featured-card{% if destacado_liturgico.tema_estacional %} is-{{ destacado_liturgico.tema_estacional }}{% endif %}{% if not destacado_liturgico.es_destacado %} is-subtle{% endif %}" aria-label="{{ destacado_liturgico.titulo }}">
+        {% if destacado_liturgico.tema_estacional == 'navidad' %}
+        <div class="lfc-star-ornament" aria-hidden="true">
+            <svg viewBox="0 0 120 120" width="110" height="110" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M60 6 L64.5 49 L106 60 L64.5 71 L60 114 L55.5 71 L14 60 L55.5 49 Z" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.2" stroke-opacity="0.45"/>
+                <path d="M60 22 L62.5 53.5 L88 60 L62.5 66.5 L60 98 L57.5 66.5 L32 60 L57.5 53.5 Z" fill="currentColor" fill-opacity="0.24"/>
+                <path d="M36 36 L56 56 M84 36 L64 56 M36 84 L56 64 M84 84 L64 64" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-opacity="0.42"/>
+                <circle cx="24" cy="28" r="1.8" fill="currentColor" fill-opacity="0.42"/>
+                <circle cx="96" cy="24" r="1.5" fill="currentColor" fill-opacity="0.38"/>
+                <circle cx="98" cy="90" r="1.6" fill="currentColor" fill-opacity="0.32"/>
+                <circle cx="22" cy="88" r="1.2" fill="currentColor" fill-opacity="0.30"/>
+            </svg>
+        </div>
+        {% endif %}
+        <div class="lfc-top-row">
+            <div class="lfc-copy">
+                <div class="lfc-kicker">
+                    {% if destacado_liturgico.tema_estacional == 'navidad' %}
+                    <svg class="lfc-kicker-star" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M12 1.5L13.8 9.6L22 12L13.8 14.4L12 22.5L10.2 14.4L2 12L10.2 9.6Z"/></svg>
+                    {% else %}
+                    <span class="cal-color-dot" style="background: {{ destacado_liturgico.color_hex }};"></span>
+                    {% endif %}
+                    <span>{{ destacado_liturgico.kicker }}</span>
+                </div>
+                <h3 class="lfc-title">{{ destacado_liturgico.titulo }}</h3>
+                <p class="lfc-subtitle">{{ destacado_liturgico.subtitulo }}</p>
+            </div>
+            <div class="lfc-actions">
+                <a href="{{ url_for('ver_tag', tag_name=destacado_liturgico.tag) }}" class="lfc-cta-btn">
+                    <span>{{ destacado_liturgico.cta }} ({{ destacado_liturgico.total_canciones }})</span>
+                    <span aria-hidden="true">→</span>
+                </a>
+            </div>
+        </div>
+        {% if destacado_liturgico.canciones %}
+        <div class="lfc-songs-row">
+            {% for obra in destacado_liturgico.canciones %}
+            <a href="{{ url_for('ver_obra', slug=obra.slug, context='tag', tag_name=destacado_liturgico.tag) }}" class="lfc-song-chip">
+                <span class="lfc-chip-seal" aria-hidden="true">
+                    <img src="{{ url_for('static', filename=(obra | song_watermark_path)) }}" alt="" loading="lazy" decoding="async">
+                </span>
+                <span class="lfc-chip-title">{{ obra.titulo }}</span>
+            </a>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </section>
+    {% endif %}
+
     {% include '_filters.html' %}
 
     <div class="lista-scroll" id="song-list-container">
