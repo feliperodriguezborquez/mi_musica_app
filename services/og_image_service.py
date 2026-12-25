@@ -315,7 +315,7 @@ def _pick_watermark_kind(tags: Sequence[str], titulo: str = "") -> str:
     return "gregorian_ribbon"
 
 
-# Grabados ya migrados a cuadros clásicos a todo color (se renderizan con sus colores naturales de óleo, sin filtro dorado)
+# Grabados ya migrados a cuadros clásicos a todo color (37/37 — se renderizan con sus colores naturales de óleo, sin filtro dorado)
 FULL_COLOR_WATERMARKS = frozenset({
     "a_maria",
     "al_santisimo",
@@ -325,25 +325,34 @@ FULL_COLOR_WATERMARKS = frozenset({
     "el_sembrador",
     "el_tesoro",
     "el_trigo",
+    "emprenda_esperanza",
     "eripe_me",
     "esau_y_jacob",
     "estate_senor",
     "hoy_nos_ha_nacido",
+    "invocacion_espiritu",
+    "kyrie",
     "la_esperanza",
     "luz_de_navidad",
     "mi_buen_pastor",
+    "miserere",
     "octavas_pascua",
     "oh_virginal_doncella",
     "ojos_muertos",
     "oveja_perdida",
+    "palabra_crucificada",
     "pastores_belen",
     "pentecostes_paloma",
+    "quedate_con_nosotros",
     "rosa_mistica",
     "san_francisco_javier",
     "santo_angeles",
     "secuencia_pascua",
+    "senor_ten_piedad",
+    "senor_tu_me_llamaste",
     "ven_senor_jesus",
     "virgen_carmen",
+    "virgenes_santas",
     "ya_no_temo",
 })
 
